@@ -89,7 +89,7 @@ class ForgeWidget : AppWidgetProvider() {
             val fast = s.optJSONObject("fast")
             if (fast != null && fast.has("start")) {
                 val start = fast.optLong("start")
-                val targetH = fast.optInt("targetH", 24)
+                val targetH = fast.optInt("targetH", 16)
                 val base = SystemClock.elapsedRealtime() - (System.currentTimeMillis() - start)
                 v.setChronometer(R.id.fast_clock, base, null, true)
                 val ends = SimpleDateFormat("EEE h:mm a", Locale.US).format(Date(start + targetH * 3_600_000L))
@@ -102,11 +102,6 @@ class ForgeWidget : AppWidgetProvider() {
                 v.setTextViewText(R.id.btn_fast, "⏳ Fast")
             }
 
-            val at = s.optLong("at")
-            v.setTextViewText(
-                R.id.status,
-                (if (at > 0) "updated " + SimpleDateFormat("h:mm a", Locale.US).format(Date(at)) + " · " else "") + "tap to open Forge"
-            )
             return v
         }
 

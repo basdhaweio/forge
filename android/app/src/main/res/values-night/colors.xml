@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="forge_bg">#0D0E11</color>
-    <color name="widget_bg">#F215171C</color>
+    <color name="widget_bg">#FA1B1E25</color>
+    <color name="widget_bg2">#FA111317</color>
+    <color name="widget_line">#1FFFFFFF</color>
+    <color name="widget_tile">#14FFFFFF</color>
     <color name="widget_text">#EEF0F4</color>
     <color name="widget_muted">#8E95A3</color>
     <color name="widget_btn">#282C35</color>

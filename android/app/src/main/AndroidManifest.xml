@@ -2,6 +2,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Reminders (Reminders.kt): asked for only when they are switched on in Settings; alarms are set again after a restart -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- allowBackup=false: the page keeps the sync token in its local storage; it stays on this phone and never
          rides into a cloud backup. Forge's own backup is the sync gist (or a backup file from Settings). -->
@@ -23,11 +26,31 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- forge://do/ptpick and the like: opened from the Canto app (the path is the page's #/ route) -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="forge" />
+            </intent-filter>
             <!-- long-press the icon: water, fast, log, today -->
             <meta-data
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcuts" />
         </activity>
+
+        <!-- Reminders: the alarm, the "Pause for a week" button, and re-setting the alarm after a restart, an update,
+             or a change of clock or time zone -->
+        <receiver
+            android:name=".ReminderReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Home-screen widget: streak, level, today's quests, protein, water, a running fast, quick actions -->
         <receiver

@@ -1,5 +1,6 @@
 package io.basdhaweio.forge
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.content.res.Configuration
@@ -56,6 +57,20 @@ class MainActivity : ComponentActivity() {
         } catch (e: Exception) {
             Toast.makeText(this, "Couldn't save the backup", Toast.LENGTH_LONG).show()
         }
+    }
+
+    // Settings → Reminders, switched on: Android 13+ asks once; the page hears the answer (js/remind.js granted()).
+    private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        tellNotify(ok)
+    }
+
+    private fun tellNotify(ok: Boolean) {
+        webView.evaluateJavascript("window.F&&F.remind&&F.remind.granted($ok)", null)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        Reminders.opened(applicationContext)
     }
 
     @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
@@ -150,7 +165,13 @@ class MainActivity : ComponentActivity() {
     }
 
     // A widget tap or shortcut carries the page URL as the intent data; anything off-site is ignored.
+    // forge://do/ptpick (from the Canto app) is the page route #/do/ptpick.
     private fun targetUrl(intent: Intent?): String {
+        val uri = intent?.data
+        if (uri != null && uri.scheme == "forge") {
+            val route = ((uri.host ?: "") + (uri.path ?: "")).filter { it.isLetterOrDigit() || it == '/' || it == '-' || it == '_' }
+            return "$LIVE_URL#/$route"
+        }
         val data = intent?.data?.toString() ?: return LIVE_URL
         return if (data.startsWith(LIVE_URL)) data else LIVE_URL
     }
@@ -174,6 +195,8 @@ class MainActivity : ComponentActivity() {
         try {
             startActivity(Intent(Intent.ACTION_VIEW, url))
         } catch (e: Exception) {
+            // canto://… with the Canto app not installed: the site in the browser instead
+            if (url.scheme == "canto") return openExternally(Uri.parse("https://$LIVE_HOST/canto/"))
             Toast.makeText(this, "No app can open ${url.host}", Toast.LENGTH_SHORT).show()
         }
         return true
@@ -219,5 +242,32 @@ class MainActivity : ComponentActivity() {
         fun theme(dark: Boolean) {
             runOnUiThread { applyBars(dark) }
         }
+
+        // The next 14 days of reminders, sent after every change (js/remind.js). Stored and scheduled in Reminders.kt.
+        @JavascriptInterface
+        fun reminders(json: String) {
+            Reminders.save(applicationContext, json)
+        }
+
+        @JavascriptInterface
+        fun askNotify() {
+            runOnUiThread {
+                if (notifyNeedsNoAsk()) tellNotify(androidx.core.app.NotificationManagerCompat.from(this@MainActivity).areNotificationsEnabled())
+                else try { askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) } catch (e: Exception) { tellNotify(false) }
+            }
+        }
+
+        @JavascriptInterface
+        fun testReminder(seconds: Int) {
+            Reminders.test(applicationContext, seconds)
+        }
+
+        @JavascriptInterface
+        fun pauseReminders(days: Int) {
+            Reminders.pause(applicationContext, days)
+        }
+
+        @JavascriptInterface
+        fun reminderInfo(): String = Reminders.info(applicationContext)
     }
 }

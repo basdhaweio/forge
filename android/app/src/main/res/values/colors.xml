@@ -4,7 +4,10 @@
     <color name="forge_bg">#F5F3EF</color>
     <color name="forge_icon_bg">#15171C</color>
     <color name="forge_accent">#FF7A1A</color>
-    <color name="widget_bg">#F2FFFFFF</color>
+    <color name="widget_bg">#FAFFFFFF</color>
+    <color name="widget_bg2">#FAF7F3EC</color>
+    <color name="widget_line">#14000000</color>
+    <color name="widget_tile">#0F1B1D22</color>
     <color name="widget_text">#1B1D22</color>
     <color name="widget_muted">#5F6673</color>
     <color name="widget_btn">#EFEBE5</color>
