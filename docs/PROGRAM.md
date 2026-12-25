@@ -6,12 +6,12 @@ This is how Forge sets up each week and builds each session, written so a physic
 
 1. **PT every day, and it counts.** PT is a daily quest worth more XP than any other, and a weekly goal. One PT exercise counts, and so does the whole routine. It builds the Armor stat and logs as exercise. On formal PT days (clinic or PT Pilates), one tap logs the appointment as PT, and it covers the home routine.
 2. **Start small.** Each kind of training is a weekly goal that starts at once a week, and a single exercise of that kind counts. Nothing is scheduled. Goals go up one step at a time once they're being hit.
-3. **Knees:** meniscus / cartilage.
+3. **Knees** (when the knee filter is on in Settings; it suits meniscus or cartilage trouble).
    - Limit deep knee flexion under load: squats go to a box at a pain-free depth, with a default ceiling of about 90° of knee bend (thighs parallel) until the PT clears deeper. Hamstring curls stop around 90° too.
    - No twisting on a planted, bent knee: Krav footwork pivots on the ball of the foot.
    - No jumping or landing impact until cleared.
    - No deep kneeling or sitting on the heels.
-4. **Back:** lumbar disc.
+4. **Back** (when the lower-back filter is on; it suits a lumbar disc problem).
    - No loaded spinal flexion: no crunches, sit-ups, Russian twists or good mornings.
    - Hinges keep a neutral spine and start from an elevated position.
    - Rows are chest-supported.
@@ -92,7 +92,7 @@ Nothing is scheduled (since October 28, 2026; the earlier day-by-day plan and hi
 
 ## Fuel
 
-- **Protein:** 0.6 g per lb of bodyweight by default (about 100 g at 170 lb), which is enough while training is light. Set your own in Settings when lifting picks up.
+- **Protein:** 0.6 g per lb of bodyweight by default, which is enough while training is light. Set your own in Settings when lifting picks up.
 - **Water:** logged by the glass or bottle. The daily target starts at half your bodyweight in ounces (kept between 64 and 120 oz) and can be changed in Settings. Sparkling water, plain tea and black coffee count. It is a daily quest, so it still counts on a fast day.
 - **Treats:** counted, not weighed. A treat is a cookie, brownie, muffin or soda; small ones count ½ and a slice of cake or a big bakery cookie counts 2. The budget is **weekly** (5 by default) so a baking day balances out. Fruit, milk and plain yogurt don't count.
 - **Meals:** built once from a list of ingredients, which totals the protein and calories, then logged with one tap. Protein can also be logged by portion (a palm of meat or fish ≈ 30 g).

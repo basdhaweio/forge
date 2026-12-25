@@ -92,7 +92,7 @@ F.app = (() => {
       return;
     }
     if (!S.equipment && S.profile.onboarded) { S.equipment = JSON.parse(JSON.stringify(F.data.prog().kits)); F.store.save(); }
-    // One-time (2026-09-28): John's home has a rack and a heavy bag; kits saved before they were defaults lack them.
+    // One-time (2026-09-28): the home kit gained a rack and a heavy bag; kits saved before they were defaults lack them.
     if (S.equipment && S.profile.onboarded && !S.settings.migHomeRackBag) {
       const home = new Set(S.equipment.home || []);
       const added = ['rack', 'bag'].filter((x) => !home.has(x));

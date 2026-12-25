@@ -17,7 +17,7 @@ F.game = (() => {
   const kcal = (met, min) => Math.round((met || 4) * weightLb() * LB2KG * (min || 0) / 60);
   function age() { const y = F.store.load().profile.birthYear; return y ? new Date().getFullYear() - y : null; }
   function hrMax() { const S = F.store.load(); if (S.profile.hrMax) return S.profile.hrMax; const a = age(); return a ? Math.round(208 - 0.7 * a) : null; }
-  // 0.6 g per lb while training is light (John, 2026-10-28); set it in Settings when lifting picks up.
+  // 0.6 g per lb while training is light (2026-10-28); set it in Settings when lifting picks up.
   function proteinTarget() { const S = F.store.load(); return S.settings.nutrition.protein || Math.round((weightLb() * 0.6) / 5) * 5; }
   // Treats are counted, not weighed: small ½, regular 1, big 2. Older logs carried sugar grams; map those to a size.
   function treatBudget() { const n = F.store.load().settings.nutrition; return n.treatsWeek ?? 5; }

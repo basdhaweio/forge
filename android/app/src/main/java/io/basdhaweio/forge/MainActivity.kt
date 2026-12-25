@@ -23,7 +23,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 
-// Forge is the published site, loaded live so every push reaches the app without an APK update. All of John's data
+// Forge is the published site, loaded live so every push reaches the app without an APK update. All of the user's data
 // lives in this WebView's own storage; the page hands the widget a small summary through window.ForgeAndroid after
 // each change, and the widget's buttons open the app on an action URL such as …/#/do/water.
 const val LIVE_HOST = "basdhaweio.github.io"
