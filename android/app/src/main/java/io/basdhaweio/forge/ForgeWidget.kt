@@ -42,11 +42,12 @@ class ForgeWidget : AppWidgetProvider() {
             v.setOnClickPendingIntent(R.id.summary, open(ctx, 1, "#/"))
             v.setOnClickPendingIntent(R.id.btn_water, open(ctx, 2, "#/do/water"))
             v.setOnClickPendingIntent(R.id.btn_pt, open(ctx, 3, "#/do/pt"))
-            v.setOnClickPendingIntent(R.id.btn_fast, open(ctx, 4, "#/do/fast"))
             v.setOnClickPendingIntent(R.id.btn_log, open(ctx, 5, "#/do/log"))
+            v.setOnClickPendingIntent(R.id.fast_row, open(ctx, 4, "#/fuel"))
 
             if (s == null) {
-                v.setTextViewText(R.id.day, "Open Forge once and this fills in")
+                v.setTextViewText(R.id.goals, "Open Forge once and this fills in")
+                v.setProgressBar(R.id.goals_bar, 1, 0, false)
                 v.setViewVisibility(R.id.fast_row, View.GONE)
                 return v
             }
@@ -57,26 +58,17 @@ class ForgeWidget : AppWidgetProvider() {
             val freezes = s.optInt("freezes")
             v.setTextViewText(R.id.streak, "🔥 " + s.optInt("streak") + (if (freezes > 0) "  " + "❄".repeat(freezes) else ""))
             v.setTextViewText(R.id.level, "Lv " + s.optInt("level") + " · " + s.optString("title"))
-            v.setProgressBar(R.id.xp_bar, 1000, (s.optDouble("pct", 0.0) * 1000).toInt(), false)
 
-            val quests = s.optJSONObject("quests")
-            val done = if (fresh) quests?.optInt("done") ?: 0 else 0
-            val total = quests?.optInt("total") ?: 0
-            v.setTextViewText(
-                R.id.day,
-                if (fresh) "Quests $done/$total · " + s.optString("mission")
-                else "New day · tap to see today's plan"
-            )
-
-            val protein = s.optJSONObject("protein")
-            if (protein != null && protein.optBoolean("off") && fresh) {
-                v.setTextViewText(R.id.protein, "🍗 fast day")
-                v.setProgressBar(R.id.protein_bar, 100, 0, false)
-            } else if (protein != null) {
-                val g = if (fresh) protein.optInt("g") else 0
-                val target = protein.optInt("target").coerceAtLeast(1)
-                v.setTextViewText(R.id.protein, "🍗 $g / $target g")
-                v.setProgressBar(R.id.protein_bar, target, g.coerceAtMost(target), false)
+            // This week's goals: "2 of 4 goals this week". Older pages send only the sentence, so that is the fallback.
+            val week = s.optJSONObject("week")
+            if (week != null && week.optInt("total") > 0) {
+                val met = week.optInt("met")
+                val total = week.optInt("total")
+                v.setTextViewText(R.id.goals, if (met >= total) "All $total goals done this week" else "$met of $total goals this week")
+                v.setProgressBar(R.id.goals_bar, total, met.coerceAtMost(total), false)
+            } else {
+                v.setTextViewText(R.id.goals, s.optString("mission", "This week"))
+                v.setProgressBar(R.id.goals_bar, 1, 0, false)
             }
 
             val water = s.optJSONObject("water")
@@ -86,6 +78,7 @@ class ForgeWidget : AppWidgetProvider() {
                 v.setTextViewText(R.id.btn_water, "💧 " + water.optString("cup", "+16 oz"))
             }
 
+            // A running fast takes the water line's place: the clock, and when it reaches its target.
             val fast = s.optJSONObject("fast")
             if (fast != null && fast.has("start")) {
                 val start = fast.optLong("start")
@@ -93,15 +86,14 @@ class ForgeWidget : AppWidgetProvider() {
                 val base = SystemClock.elapsedRealtime() - (System.currentTimeMillis() - start)
                 v.setChronometer(R.id.fast_clock, base, null, true)
                 val ends = SimpleDateFormat("EEE h:mm a", Locale.US).format(Date(start + targetH * 3_600_000L))
-                v.setTextViewText(R.id.fast_info, "fasting · $targetH h at $ends")
+                v.setTextViewText(R.id.fast_info, "$targetH h at $ends")
                 v.setViewVisibility(R.id.fast_row, View.VISIBLE)
-                v.setTextViewText(R.id.btn_fast, "⏳ Fasting")
+                v.setViewVisibility(R.id.water_row, View.GONE)
             } else {
                 v.setChronometer(R.id.fast_clock, SystemClock.elapsedRealtime(), null, false)
                 v.setViewVisibility(R.id.fast_row, View.GONE)
-                v.setTextViewText(R.id.btn_fast, "⏳ Fast")
+                v.setViewVisibility(R.id.water_row, View.VISIBLE)
             }
-
             return v
         }
 

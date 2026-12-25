@@ -39,10 +39,11 @@ of Android cloud backups, so sync or a backup file is the way to keep a copy.
 
 ## The widget (`ForgeWidget`)
 
-Drawn from the last summary the page sent, so it needs no network: streak and freezes, level and the XP bar, today's
-quests and the next session, protein (or "fast day"), water, and a running fast as a live clock. A summary from
-yesterday shows as a fresh day; the system's 30-minute refresh takes care of midnight. Buttons: water (your usual size),
-PT done, fast, log. Nothing is written from the widget itself — every tap opens the app.
+Drawn from the last summary the page sent, so it needs no network. It shows three things: the streak (and level),
+this week's goals as "2 of 4 goals this week" with a bar, and water — or, while a fast is running, the fast as a live
+clock in water's place. A summary from yesterday shows as a fresh day; the system's 30-minute refresh takes care of
+midnight. Buttons: water (your usual size), PT done, log. Nothing is written from the widget itself — every tap opens
+the app.
 
 ## Building locally
 

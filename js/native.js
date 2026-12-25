@@ -18,6 +18,7 @@ F.native = (() => {
       level: C.level.level, title: C.level.title, pct: Math.round(C.level.pct * 1000) / 1000,
       quests: { done: tasks.filter((t) => done.has(t.id)).length, total: tasks.length },
       mission: `${week.filter((q) => q.met).length}/${week.length} weekly goals`,
+      week: { met: week.filter((q) => q.met).length, total: week.length },
       protein: { g: Math.round(d.protein || 0), target: F.game.proteinTarget(), off: F.game.fastDay(today) },
       water: { text: `${F.u.volN(water)} / ${F.u.volN(waterT)} ${unit}`, empty: `0 / ${F.u.volN(waterT)} ${unit}`, pct: waterT ? Math.min(1, water / waterT) : 0, cup: '+' + F.u.vol(F.waterCup()) },
       fast: S.activeFast ? { start: S.activeFast.start, targetH: S.activeFast.targetH } : null,
