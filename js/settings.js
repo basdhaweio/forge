@@ -279,6 +279,7 @@
       h('p', { class: 'small muted', text: `Forge ${F.app.VERSION} · ${F.data.exercises().length} exercises · ${F.data.sessions().length} sessions.` }),
       h('div', { class: 'btngroup mt' },
         h('a', { class: 'btn', href: '#/welcome', text: 'Run setup again' }),
+        window.ForgeAndroid && typeof window.ForgeAndroid.checkUpdate === 'function' ? h('button', { class: 'btn', text: `Check for app update (build ${window.ForgeAndroid.appBuild()})`, onClick: () => window.ForgeAndroid.checkUpdate() }) : null,
         h('button', { class: 'btn', text: 'Refresh app', onClick: async () => { if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.controller.postMessage('clear-cache'); if (window.caches) { const keys = await caches.keys(); await Promise.all(keys.map((k) => caches.delete(k))); } location.reload(); } }),
         F.app.installPrompt ? h('button', { class: 'btn primary', text: 'Install app', onClick: () => F.app.installPrompt.prompt() }) : null)));
 

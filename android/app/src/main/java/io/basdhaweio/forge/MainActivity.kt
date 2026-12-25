@@ -71,6 +71,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         Reminders.opened(applicationContext)
+        UpdateCheck.onOpen(this)   // a newer build of the app itself? offers Install / Later
     }
 
     @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
@@ -139,7 +140,6 @@ class MainActivity : ComponentActivity() {
         }
 
         if (savedInstanceState != null) webView.restoreState(savedInstanceState) else webView.loadUrl(targetUrl(intent))
-        UpdateCheck.run(this)   // a newer build of the app itself? offers Install / Later
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -270,5 +270,14 @@ class MainActivity : ComponentActivity() {
 
         @JavascriptInterface
         fun reminderInfo(): String = Reminders.info(applicationContext)
+
+        // Settings → "Check for app update": asks GitHub now and always says what it found (UpdateCheck.kt)
+        @JavascriptInterface
+        fun checkUpdate() {
+            runOnUiThread { UpdateCheck.manual(this@MainActivity) }
+        }
+
+        @JavascriptInterface
+        fun appBuild(): String = UpdateCheck.build(applicationContext).toString()
     }
 }

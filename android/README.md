@@ -16,11 +16,12 @@ changes to the site do not.
 
 ## Updates
 
-When the app opens it checks `latest.json` in the same rolling release (CI writes it beside the APK with the build
-number). If a newer build exists it shows **Update available** with Install and Later. Install downloads the APK and
-opens Android's installer, which asks before installing (and, the first time, asks you to allow this app to install
-updates). Later keeps quiet about that build for a day. The build that first has this still has to be installed by
-hand from the link above.
+Every time the app comes to the front (at most once in ten minutes) it checks `latest.json` in the same rolling release;
+CI writes it beside the APK with the build number. If a newer build exists it shows **Update available** with
+Install and Later. Install downloads the APK and opens Android's installer, which asks before installing (and, the
+first time, asks you to allow this app to install updates). Later keeps quiet about that build for a day.
+**Check for app update** in Settings → About asks right away and always says what it found, including the installed
+build number. The build that first has this still has to be installed by hand.
 
 ## Your data
 
