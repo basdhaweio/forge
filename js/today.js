@@ -78,7 +78,7 @@
   }
   // From the "Log PT?" reminder: one tap logs the visit, unless it's there already.
   F.logFormalOnce = (date) => { if (formalOn(date)) toast('Formal PT is already logged today', 2400); else logFormal(date); };
-  // From Canto's done screen (forge://do/ptpick): straight to the PT exercise picker — one exercise counts.
+  // forge://do/ptpick: straight to the PT exercise picker — one exercise counts.
   F.pickPT = (date) => { const q = F.data.prog().quotas.find((x) => x.id === 'pt') || {}; F.exercisePicker({ date, title: q.label || 'PT', cats: q.cats || ['pt'], onPick: (e) => F.quickSets(e.id, { date }) }); };
   F.formalSheet = (date) => {
     const rec = formalOn(date);
@@ -485,16 +485,6 @@
         h('span', { class: 'emo', text: t.icon }),
         h('div', { class: 't' }, h('b', { text: t.label === 'Walk' ? `Walk ${walkT} min` : t.label }), h('small', { text: cov ? 'Covered by formal PT 🩺' : done ? 'done' : t.sub || subs[t.id] || '' })),
         h('span', { class: 'pill xp', text: '+' + t.xp }), tick));
-    }
-    // The other app: opens Canto (the installed app from the Android app, the site in a browser). Ticked by hand,
-    // because Forge can't see what Canto logged. Shown only when it's switched on (Settings → Plan, or a plan file).
-    if ((S.settings.links || {}).canto) {
-      const cdone = !!(S.days[date] && S.days[date].canto);
-      const openCanto = () => { location.href = F.native.on() ? 'canto://review' : 'https://basdhaweio.github.io/canto/#/review'; };
-      ql.append(h('div', { class: 'qrow' + (cdone ? ' done' : ''), onClick: openCanto },
-        h('span', { class: 'emo', text: '🀄' }),
-        h('div', { class: 't' }, h('b', { text: 'Canto: 5 cards' }), h('small', { text: cdone ? 'done' : 'opens Canto · tick it here when you’re back' })),
-        h('button', { class: 'tick' + (cdone ? ' on' : ''), 'aria-label': cdone ? 'Undo' : 'Mark done', onClick: (ev) => { ev.stopPropagation(); F.store.setCanto(D(), !cdone); F.app.render(); } }, icon('check', 16))));
     }
     const nDone = tasks.filter((t) => tdone.has(t.id)).length;
     wrap.append(h('div', null, h('div', { class: 'section-title' }, h('h2', { text: 'Daily quests' }), h('span', { class: 'small muted', text: `${nDone} / ${tasks.length}` })), fpt, ql,

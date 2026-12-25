@@ -39,8 +39,7 @@ of Android cloud backups, so sync or a backup file is the way to keep a copy.
   - `reminders(json)`, `askNotify()`, `testReminder(seconds)`, `pauseReminders(days)`, `reminderInfo()`: reminders that
     arrive with the app closed (`Reminders.kt`; rules in docs/PLAN.md). Notification permission is asked for only when
     reminders are switched on in Settings.
-- `forge://<route>` opens the app on that page route (`forge://do/ptpick` is what the Canto app's "One PT exercise"
-  uses); a `canto://` link in the page opens the Canto app, or its site if the app isn't installed.
+- `forge://<route>` opens the app on that page route (for example `forge://do/ptpick`); a `canto://` link in the page opens the Canto app, or its site if the app isn't installed.
 - File inputs (Import / Restore) open Android's file picker.
 - Opens on an action URL from the widget or a shortcut — `#/do/water`, `#/do/pt`, `#/do/fast`, `#/do/log` — and the
   page does the logging (js/native.js `act`). If the app is already open, only the hash moves.

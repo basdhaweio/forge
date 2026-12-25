@@ -15,8 +15,7 @@ example here is the shape, with placeholders:
   "trips": [{ "start": "YYYY-MM-DD", "end": "YYYY-MM-DD", "kit": "room" }],
   "bases": [{ "from": "YYYY-MM-DD", "to": "YYYY-MM-DD", "label": "Second home", "kit": ["miniband", "band"] }],
   "fixed": [{ "id": "pt", "at": "YYYY-MM-DDTHH:MM", "tz": "America/New_York", "min": 60 }],
-  "reminders": { "week": true, "fastDone": true },
-  "links": { "canto": true }
+  "reminders": { "week": true, "fastDone": true }
 }
 ```
 
@@ -32,7 +31,7 @@ example here is the shape, with placeholders:
   (`data/program.json` → `equipment`).
 - `fixed`: appointments that keep their own time zone (`id` `pt` or `flight`). `at` is the wall-clock time in `tz`;
   the app converts it to the phone's time for display and for reminders.
-- `reminders`: `week`, `fastDone`, `fastEve`, `ptLog`, `trip`. `links.canto`: the "Canto: 5 cards" row on Today.
+- `reminders`: `week`, `fastDone`, `fastEve`, `ptLog`, `trip`.
 
 ## How a plan reaches the app (js/plan.js)
 

@@ -209,10 +209,7 @@
         h('button', { class: 'btn sm', text: '🏡 Add a home base', onClick: () => F.baseSheet(null) }))));
 
     // Plan
-    const linkCb = h('input', { type: 'checkbox', checked: !!(s.links || {}).canto });
-    linkCb.addEventListener('change', () => { (s.links || (s.links = {})).canto = linkCb.checked; save(); });
-    wrap.append(sec('plan', 'Plan', F.plan.settingsBox(),
-      h('label', { class: 'toggle mt' }, linkCb, h('span', null, 'Show “Canto: 5 cards” on Today', h('div', { class: 'tiny muted', text: 'A row that opens the Canto app. You tick it yourself.' })))));
+    wrap.append(sec('plan', 'Plan', F.plan.settingsBox()));
 
     // Reminders
     wrap.append(sec('reminders', 'Reminders', F.remind.settingsBox()));

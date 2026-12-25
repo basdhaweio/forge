@@ -209,8 +209,6 @@ F.store = (() => {
     return own === 'gym' ? 'gym' : 'home';
   }
   function setLocation(date, loc) { const d = day(date); d.loc = loc; d.locTs = Date.now(); touch(); save(); }
-  // The "Canto: 5 cards" row on Today is ticked by hand: Forge can't see what the other app logged.
-  function setCanto(date, on) { const d = day(date); d.canto = !!on; d.cantoTs = Date.now(); touch(); save(); }
 
   // ---- merging: backups and sync use the same rules ----
   const stamp = (x) => x.u || x.ts || 0;
@@ -237,7 +235,7 @@ F.store = (() => {
       ids(d.sessions), ids(d.measurements), ids(d.fasts), ids(d.foods),
       Object.keys(food).sort().map((k) => k + '=' + ids(food[k])).join(';'),
       Object.keys(water).sort().map((k) => k + '=' + ids(water[k])).join(';'),
-      Object.keys(days).sort().map((k) => k + '=' + ((days[k] && days[k].checkin && days[k].checkin.ts) || 0) + '/' + ((days[k] && days[k].locTs) || 0) + '/' + ((days[k] && days[k].cantoTs) || 0)).join(';'),
+      Object.keys(days).sort().map((k) => k + '=' + ((days[k] && days[k].checkin && days[k].checkin.ts) || 0) + '/' + ((days[k] && days[k].locTs) || 0)).join(';'),
       Object.entries(d.deleted || {}).map(([k, v]) => k + ':' + Object.keys(v || {}).sort().join(',')).sort().join(';'),
       d.prefsU || 0, d.activeFastU || 0,
       Object.keys(seen.ach || {}).length, Object.keys(seen.steps || {}).length, Object.keys(seen.weeks || {}).length, Object.keys(seen.q || {}).length, seen.level || 1,
@@ -268,7 +266,6 @@ F.store = (() => {
       const mine = d.days[date] || (d.days[date] = {});
       if (dd.checkin && (!mine.checkin || (dd.checkin.ts || 0) > (mine.checkin.ts || 0))) mine.checkin = dd.checkin;
       if (dd.loc && (dd.locTs || 0) > (mine.locTs || 0)) { mine.loc = dd.loc; mine.locTs = dd.locTs; }
-      if ((dd.cantoTs || 0) > (mine.cantoTs || 0)) { mine.canto = !!dd.canto; mine.cantoTs = dd.cantoTs; }
     }
     if (inc.profile.onboarded && (preferRemotePrefs || !d.profile.onboarded || (inc.prefsU || 0) > (d.prefsU || 0))) {
       for (const k of PREFS) d[k] = inc[k];
@@ -304,7 +301,7 @@ F.store = (() => {
   return { load, save, saveNow, rev: () => rev, onChange, addSession, updateSession, removeSession, sessionsOn,
     day, checkin, setCheckin, foodOn, addFood, removeFood, addCustomFood, updateCustomFood, removeCustomFood, waterOn, addWater, removeWater,
     startFast, endFast, cancelFast, removeFast, setFastStart, addFast, fastMax, addMeasurement, updateMeasurement, removeMeasurement,
-    isTravel, tripOn, nextTrip, startTrip, endTrip, setTrip, removeTrip, baseOn, setBase, removeBase, location, setLocation, setCanto, merge, snapshot, digest, exportJSON, importJSON, reset };
+    isTravel, tripOn, nextTrip, startTrip, endTrip, setTrip, removeTrip, baseOn, setBase, removeBase, location, setLocation, merge, snapshot, digest, exportJSON, importJSON, reset };
 })();
 
 /* Units: everything is stored in lb / in / mi / fl oz; converted only for display and input. */

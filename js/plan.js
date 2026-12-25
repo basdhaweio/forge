@@ -79,7 +79,7 @@ F.plan = (() => {
       return { id: String(f.id || 'pt'), at: f.at, tz: f.tz || null, min: f.min > 0 ? +f.min : 60 };
     });
     if (p.reminders) { out.reminders = {}; for (const [k, v] of Object.entries(p.reminders)) if (k in REMINDERS) out.reminders[k] = !!v; }
-    if (p.links) out.links = { canto: !!p.links.canto };
+    // p.links (an older plan's switch for a row that opened Canto) is accepted and ignored: that row is gone.
     return out;
   }
 
@@ -133,13 +133,12 @@ F.plan = (() => {
     }
     const R = (S.settings.reminders || {}).types || {};
     for (const [k, v] of Object.entries(p.reminders || {})) if (!!R[k] !== v && !(R[k] === undefined && v === F.remind.DEFAULTS[k])) add(`🔔 Reminder “${REMINDERS[k]}”: ${v ? 'on' : 'off'}.`, () => F.remind.setType(k, v));
-    if (p.links && !!(S.settings.links || {}).canto !== p.links.canto) add(`🀄 “Canto: 5 cards” row on Today: ${p.links.canto ? 'shown' : 'hidden'}.`, () => { (S.settings.links || (S.settings.links = {})).canto = p.links.canto; });
     return out;
   }
   const changes = (p) => steps(p).map((s) => s.text);
 
   // ---------- applying and undoing ----------
-  const KEEP = ['quotas', 'fast', 'bases', 'reminders', 'links', 'rampFrom'];
+  const KEEP = ['quotas', 'fast', 'bases', 'reminders', 'rampFrom'];
   function apply(p) {
     const S = F.store.load(), was = applied();
     const prev = { settings: {}, trips: JSON.parse(JSON.stringify(S.trips)), plan: was ? Object.assign({}, was, { prev: undefined }) : null };
