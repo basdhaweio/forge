@@ -47,3 +47,6 @@ jobs:
             --notes "Rolling debug build, replaced automatically by CI on every push to android/." \
             || true
           gh release upload android-latest forge.apk --clobber
+          # what the app compares itself with when it opens (UpdateCheck.kt); uploaded after the APK it describes
+          printf '{"versionCode": %s, "url": "https://github.com/${{ github.repository }}/releases/download/android-latest/forge.apk", "commit": "%s"}\n' "$GITHUB_RUN_NUMBER" "$GITHUB_SHA" > latest.json
+          gh release upload android-latest latest.json --clobber

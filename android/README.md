@@ -14,6 +14,14 @@ Debug builds are signed with the committed `app/debug.keystore` (the standard we
 Library app), so a newer APK installs over an older one. Native changes (widget layout, shortcuts) need a new APK;
 changes to the site do not.
 
+## Updates
+
+When the app opens it checks `latest.json` in the same rolling release (CI writes it beside the APK with the build
+number). If a newer build exists it shows **Update available** with Install and Later. Install downloads the APK and
+opens Android's installer, which asks before installing (and, the first time, asks you to allow this app to install
+updates). Later keeps quiet about that build for a day. The build that first has this still has to be installed by
+hand from the link above.
+
 ## Your data
 
 Forge keeps everything in the page's own storage, and the app's WebView is a separate store from Chrome's. Moving over

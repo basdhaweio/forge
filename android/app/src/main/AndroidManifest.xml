@@ -5,6 +5,8 @@
     <!-- Reminders (Reminders.kt): asked for only when they are switched on in Settings; alarms are set again after a restart -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- "Update available" (UpdateCheck.kt): Android still asks before every install -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- allowBackup=false: the page keeps the sync token in its local storage; it stays on this phone and never
          rides into a cloud backup. Forge's own backup is the sync gist (or a backup file from Settings). -->
@@ -64,5 +66,16 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_forge_info" />
         </receiver>
+
+        <!-- hands a downloaded update to Android's installer -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 </manifest>

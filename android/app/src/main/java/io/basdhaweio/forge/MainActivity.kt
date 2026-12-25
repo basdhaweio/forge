@@ -139,6 +139,7 @@ class MainActivity : ComponentActivity() {
         }
 
         if (savedInstanceState != null) webView.restoreState(savedInstanceState) else webView.loadUrl(targetUrl(intent))
+        UpdateCheck.run(this)   // a newer build of the app itself? offers Install / Later
     }
 
     override fun onNewIntent(intent: Intent) {
