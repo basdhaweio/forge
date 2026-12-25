@@ -23,8 +23,10 @@ F.data = (() => {
   const equipLabel = (id) => (st.prog.equipment.find((q) => q.id === id) || { label: id }).label;
 
   // ---------- context ----------
-  function kit(locId) {
+  function kit(locId, date = F.ui.today()) {
     const S = F.store.load();
+    const base = locId === 'home' ? F.store.baseOn(date) : null;   // at a second home base, "home" is that base's kit
+    if (base) return new Set(base.kit || []);
     return new Set((S.equipment && S.equipment[locId]) || st.prog.kits[locId] || []);
   }
   function hasEquip(e, k) { return (e.equip || []).every((req) => req.split('|').some((a) => k.has(a))); }
@@ -36,7 +38,7 @@ F.data = (() => {
     const l = over.loc || F.store.location(date);
     const ci = F.store.checkin(date) || {};
     return {
-      date, loc: l, travel, kit: kit(l), phase: S.settings.phase || 1,
+      date, loc: l, travel, kit: kit(l, date), phase: S.settings.phase || 1,
       inj: S.profile.injuries || {}, focus: S.profile.focus || {},
       knee: over.knee ?? ci.knee ?? 0, back: over.back ?? ci.back ?? 0, energy: ci.energy ?? 1,
       prefs: S.settings.slotPrefs || {}, run: !!S.settings.runUnlocked,

@@ -70,6 +70,7 @@ F.app = (() => {
     stk.classList.toggle('cold', !C.streak.activeToday);
     stk.title = C.streak.activeToday ? 'Active today' : 'Log anything today to keep the streak';
     F.native.push();
+    F.remind.push();
   }
 
   function theme() {
@@ -110,6 +111,10 @@ F.app = (() => {
       S.seen.init = false;
       F.store.save();
     }
+    // The fast ceiling: a saved target, or a running fast's target, above it comes down to it. Logged fasts aren't touched.
+    const fmax = F.store.fastMax();
+    if (S.settings.fast.targetH > fmax) { S.settings.fast.targetH = fmax; F.store.save(); }
+    if (S.activeFast && S.activeFast.targetH > fmax) { S.activeFast.targetH = fmax; F.store.save(); }
     document.getElementById('log-btn').addEventListener('click', () => F.quickMenu());
     window.addEventListener('hashchange', render);
     render();

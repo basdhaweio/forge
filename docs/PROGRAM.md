@@ -57,7 +57,7 @@ Nothing is scheduled (since October 28, 2026; the earlier day-by-day plan and hi
 | Treat budget | ✓ | ✓ | treats within the weekly budget |
 | Krav, Norwegian 4×4, Zone 2 (15+ min), Murph prep | 0 | 0 | off to start; turn them on in Settings → Program → Weekly goals |
 
-**Ramping up:** a goal hit three weeks running offers to go up by one from the next Monday, with at most one offer a week. "Not yet" holds that goal's offer back three weeks. A target change, from the offer or from Settings, never re-scores earlier weeks.
+**Ramping up:** a goal hit three weeks running offers to go up by one from the next Monday, with at most one offer a week. A week whose target was zero (a trip took the goal off) is skipped rather than restarting the count, and the fast goal is never offered. "Not yet" holds that goal's offer back three weeks. A target change, from the offer or from Settings, never re-scores earlier weeks.
 
 **Every day:** check in, PT (one PT exercise counts; the routine is clamshells, the side-lying leg series and hip lifts by default, and it's editable), a stretch (any stretch, roll or yoga) and water. Up to October 27, 2026 the daily list also had two isometric holds, a walk, hitting protein and logging food; those days keep what they earned.
 
@@ -97,7 +97,7 @@ Nothing is scheduled (since October 28, 2026; the earlier day-by-day plan and hi
 - **Treats:** counted, not weighed. A treat is a cookie, brownie, muffin or soda; small ones count ½ and a slice of cake or a big bakery cookie counts 2. The budget is **weekly** (5 by default) so a baking day balances out. Fruit, milk and plain yogurt don't count.
 - **Meals:** built once from a list of ingredients, which totals the protein and calories, then logged with one tap. Protein can also be logged by portion (a palm of meat or fish ≈ 30 g).
 - **Calories:** optional. The suggested target is estimated maintenance (Mifflin-St Jeor × 1.45) minus 300.
-- **Fasting:** the weekly goal is one fast of 16 hours or more; the timer's target can be 16, 24 or 36 h. The timer shows these stages:
+- **Fasting:** the weekly goal is one fast of 16 hours or more; the timer stops at a ceiling of 16 h (`settings.fast.maxH`; see docs/PLAN.md), and stages above the ceiling are not shown. The stages:
   - 0 h fed
   - 4 h early fast
   - 12 h metabolic switch
@@ -109,7 +109,7 @@ Nothing is scheduled (since October 28, 2026; the earlier day-by-day plan and hi
 
   On a fast day (a fast covers 12 hours or more of it, counting the running fast through its target), protein isn't expected: the Protein day goal counts the other days (and the retired Hit protein and Log food quests were off on fast days). Water still counts.
 
-  XP builds hour by hour after the first 12 hours (an ordinary night): 60 at 16 h, 150 at 24 h, 200 at 36 h, and nothing extra for going longer. Ending early is framed as a good call and still earns the hours you did; the running timer shows the XP so far. Don't fast on diabetes medication, when underweight or unwell, or with a history of disordered eating.
+  XP builds hour by hour after the first 12 hours (an ordinary night): 60 at 16 h, and nothing for hours past the ceiling the fast was logged under (fasts logged before the ceiling keep the old curve: 150 at 24 h, 200 at 36 h). Ending early is framed as a good call and still earns the hours you did; the running timer shows the XP so far. Don't fast on diabetes medication, when underweight or unwell, or with a history of disordered eating.
 
 ## Gamification
 

@@ -76,6 +76,10 @@
     F.game.afterChange();
     F.app.render();
   }
+  // From the "Log PT?" reminder: one tap logs the visit, unless it's there already.
+  F.logFormalOnce = (date) => { if (formalOn(date)) toast('Formal PT is already logged today', 2400); else logFormal(date); };
+  // From Canto's done screen (forge://do/ptpick): straight to the PT exercise picker — one exercise counts.
+  F.pickPT = (date) => { const q = F.data.prog().quotas.find((x) => x.id === 'pt') || {}; F.exercisePicker({ date, title: q.label || 'PT', cats: q.cats || ['pt'], onPick: (e) => F.quickSets(e.id, { date }) }); };
   F.formalSheet = (date) => {
     const rec = formalOn(date);
     if (!rec) return;
@@ -102,38 +106,47 @@
   F.tripSheet = ({ trip = null, date } = {}) => {
     const today = F.ui.today();
     date = date || today;
-    const startIn = h('input', { type: 'date', value: trip ? trip.start : date, max: today });
-    const endIn = h('input', { type: 'date', value: trip ? trip.end || today : date, max: today });
+    // A trip can be set ahead of time: travel mode then turns on and off by itself on those dates.
+    const ahead = !trip && date > today;
+    const startIn = h('input', { type: 'date', value: trip ? trip.start : date });
+    const endIn = h('input', { type: 'date', value: trip ? trip.end || (trip.start > today ? trip.start : today) : date });
     const still = h('input', { type: 'checkbox', checked: trip ? !trip.end : date === today });
+    let kit = (trip && trip.kit) || F.store.load().settings.travelLoc || 'room';
+    const kitRow = h('div', { class: 'field' }, h('span', { class: 'small muted', text: 'Where you’ll train' }),
+      F.ui.seg(['room', 'hotelgym'].map((l) => ({ v: l, label: F.data.loc(l).icon + ' ' + F.data.loc(l).label })), kit, (v) => { kit = v; }));
     const endField = h('label', { class: 'field' }, h('span', { text: 'Last day away' }), endIn);
     const note = h('div', { class: 'callout small' });
     const read = () => ({ a: F.ui.isDate(startIn.value) ? startIn.value : null, b: still.checked ? null : F.ui.isDate(endIn.value) ? endIn.value : '' });
     const problem = ({ a, b }) => (!a || b === '' ? 'Set the dates.'
-      : a > today || (b && b > today) ? 'A trip can’t be in the future here — tap Travelling on the day you leave.'
       : b && b < a ? 'The last day away has to be on or after the first.' : '');
     const paint = () => {
       endField.hidden = still.checked;
       const r = read(), bad = problem(r);
-      const n = bad ? 0 : F.ui.daysBetween(r.a, r.b || today) + 1;
+      const future = !bad && r.a > today, open = !bad && !r.b;
+      kitRow.hidden = !!bad || !(open || r.b >= today);   // a trip that's over keeps the kit picked on its days
+      const n = bad ? 0 : F.ui.daysBetween(r.a, r.b || (future ? r.a : today)) + 1;
       note.className = 'callout small' + (bad ? ' amber' : ' sky');
-      note.textContent = bad || `${n} day${n === 1 ? '' : 's'} in travel mode${r.b ? '' : ' so far, and it stays on until you tap Back home'}. Exercise picks for those days use your travel kit, and the weekly goals scale to the days away.`;
+      note.textContent = bad || (future
+        ? `Travel mode turns on by itself on ${F.ui.fmtDate(r.a, MD)}${open ? ' and stays on until you tap Back home' : ` and off after ${F.ui.fmtDate(r.b, MD)} — ${n} day${n === 1 ? '' : 's'}`}. Exercise picks for those days use your travel kit, and the weekly goals scale to the days away.`
+        : `${n} day${n === 1 ? '' : 's'} in travel mode${open ? ' so far, and it stays on until you tap Back home' : ''}. Exercise picks for those days use your travel kit, and the weekly goals scale to the days away.`);
     };
     for (const el of [startIn, endIn, still]) { el.addEventListener('input', paint); el.addEventListener('change', paint); }
     const done = (msg) => { sh.close(); toast(msg, 2600); F.game.afterChange(); F.app.render(); };
     const sh = sheet(h('div', { class: 'stack' },
-      h('h2', { text: trip ? '✈️ Trip dates' : '✈️ When were you away?' }),
-      h('p', { class: 'small muted', text: trip ? 'Change when this trip started or ended, or remove it if you weren’t travelling.' : 'Travel mode wasn’t on at the time? Set the days you were away.' }),
+      h('h2', { text: trip ? '✈️ Trip dates' : ahead ? '✈️ Plan a trip' : '✈️ When were you away?' }),
+      h('p', { class: 'small muted', text: trip ? 'Change when this trip starts or ends, or remove it.' : ahead ? 'Set the days you’ll be away. Nothing changes until the first day.' : 'Travel mode wasn’t on at the time? Set the days you were away.' }),
       h('div', { class: 'fieldrow' }, h('label', { class: 'field' }, h('span', { text: 'First day away' }), startIn), endField),
-      h('label', { class: 'toggle' }, still, 'Still away'),
+      h('label', { class: 'toggle' }, still, 'No end date yet'),
+      kitRow,
       note,
       h('div', { class: 'btngroup' },
         h('button', { class: 'btn primary', text: 'Save', onClick: () => {
           const r = read(), bad = problem(r);
           if (bad) { toast(bad, 2600); return; }
-          F.store.setTrip(trip, r.a, r.b);
+          F.store.setTrip(trip, r.a, r.b, kitRow.hidden ? null : kit);
           done('Travel mode set: ' + tripText({ start: r.a, end: r.b }));
         } }),
-        trip ? h('button', { class: 'btn danger', text: 'Wasn’t away — remove', onClick: () => { F.store.removeTrip(trip); done('Trip removed'); } }) : null)));
+        trip ? h('button', { class: 'btn danger', text: trip && trip.start > today ? 'Remove this trip' : 'Wasn’t away — remove', onClick: () => { F.store.removeTrip(trip); done('Trip removed'); } }) : null)));
     paint();
   };
 
@@ -232,10 +245,18 @@
     const locbar = h('div', { class: 'locbar' });
     const setLoc = (fn) => { fn(); F.store.save(); F.app.render(); };
     const todayLoc = F.store.location(date);
+    const base = F.store.baseOn(date);                       // a second home base: full home goals, its own kit
+    const coming = past || travel ? null : F.store.nextTrip(date);
+    const planLine = past || travel ? null : h('div', { class: 'small muted mt-s' },
+      coming ? `✈️ Trip ${tripText(coming).replace(/^since /, 'from ')}: travel mode turns on by itself. ` : null,
+      coming ? h('button', { class: 'btn xs ghost', text: 'Change', onClick: () => F.tripSheet({ trip: coming }) }) : null,
+      h('button', { class: 'btn xs ghost', text: coming ? 'Another trip' : 'Plan a trip', onClick: () => F.tripSheet({ date: F.ui.addDays(F.ui.today(), 1) }) }));
+    const baseLine = base && !travel ? h('div', { class: 'small muted mt-s' }, `🏡 At ${base.label}: exercise picks use the equipment you listed for it, and the weekly goals stay as they are at home. `,
+      h('a', { class: 'btn xs ghost', href: '#/settings/places', text: 'Edit' })) : null;
     if (!travel) {
       for (const l of ['home', 'gym']) {
         const L = F.data.loc(l);
-        locbar.append(h('button', { class: todayLoc === l ? 'on' : '', onClick: () => { F.store.setLocation(D(), l); F.app.render(); } }, L.icon + ' ' + (l === 'gym' ? 'Gym day' : L.label)));
+        locbar.append(h('button', { class: todayLoc === l ? 'on' : '', onClick: () => { F.store.setLocation(D(), l); F.app.render(); } }, l === 'gym' ? L.icon + ' Gym day' : base ? '🏡 ' + base.label : L.icon + ' ' + L.label));
       }
       locbar.append(past
         ? h('button', { class: 'trip', onClick: () => F.tripSheet({ date }) }, '✈️ Was away')
@@ -247,7 +268,7 @@
       // The kit is kept per day, so a past day can differ; on Today it also becomes the default for the rest of the trip.
       for (const l of ['room', 'hotelgym']) {
         const L = F.data.loc(l);
-        locbar.append(h('button', { class: 'trip ' + (todayLoc === l ? 'on' : ''), onClick: () => setLoc(() => { if (!past) S.settings.travelLoc = l; F.store.setLocation(D(), l); }) }, L.icon + ' ' + L.label));
+        locbar.append(h('button', { class: 'trip ' + (todayLoc === l ? 'on' : ''), onClick: () => setLoc(() => { if (!past) { S.settings.travelLoc = l; if (trip) trip.kit = l; } F.store.setLocation(D(), l); }) }, L.icon + ' ' + L.label));
       }
       locbar.append(past
         ? h('button', { onClick: () => F.tripSheet({ trip, date }) }, '✈️ Away ' + tripText(trip), icon('edit', 13))
@@ -281,7 +302,7 @@
           dateIn),
         locbar,
         travel ? h('div', { class: 'small muted mt-s', text: 'Travel day: exercise picks use the travel kit picked here, and that week’s goals scale to the days away.' })
-          : todayLoc === 'gym' ? gymHint() : null,
+          : todayLoc === 'gym' ? gymHint() : baseLine,
         status));
     } else {
       const hr = new Date().getHours();
@@ -295,8 +316,15 @@
         locbar,
         travel ? h('div', { class: 'small muted mt-s' }, `Travel mode ${tripText(trip)}: exercise picks and sessions use your travel kit, and the weekly goals scale to the days away. `,
           h('button', { class: 'btn xs ghost', text: 'Change dates', onClick: () => F.tripSheet({ trip: F.store.tripOn(F.ui.today()) }) }))
-          : todayLoc === 'gym' ? gymHint() : null));
+          : todayLoc === 'gym' ? gymHint() : baseLine,
+        planLine));
     }
+
+    // ----- a plan update that's waiting, and any fixed appointment that day -----
+    const planCard = past ? null : F.plan.card();
+    if (planCard) wrap.append(planCard);
+    const fixedLine = F.plan.dayLine(date);
+    if (fixedLine) wrap.append(h('div', { class: 'card tight' }, fixedLine));
 
     // ----- check-in -----
     const ci = F.store.checkin(date);
@@ -378,7 +406,7 @@
       const offer = !past && F.game.rampOffer();
       const met = wk.list.filter((q) => q.target && q.met).length, tot = wk.list.filter((q) => q.target).length;
       wrap.append(h('div', null, h('div', { class: 'section-title' }, h('h2', { text: thisWeek ? 'This week' : 'Week of ' + F.ui.fmtDate(ws, { month: 'short', day: 'numeric' }) }), h('span', { class: 'small muted', text: `${met} / ${tot} · all of them +${P.perfectXP} XP` })),
-        offer ? h('div', { class: 'callout green mb row between' }, h('span', { text: `${offer.icon} ${offer.label}: three weeks running. Make it ${offer.target + 1}× a week from Monday?` }),
+        offer ? h('div', { class: 'callout green mb row between' }, h('span', { text: `${offer.icon} ${offer.label}: done three weeks in a row. Make it ${offer.target + 1}× a week from Monday?` }),
           h('div', { class: 'row', style: { gap: '6px' } },
             h('button', { class: 'btn xs primary', text: `${offer.target + 1}× a week`, onClick: () => { F.game.raiseGoal(offer.id); toast(`${offer.label}: ${offer.target + 1}× a week from Monday`, 2600); F.app.render(); } }),
             h('button', { class: 'btn xs ghost', text: 'Not yet', onClick: () => { F.game.snoozeRamp(offer.id); F.app.render(); } }))) : null,
@@ -457,6 +485,16 @@
         h('span', { class: 'emo', text: t.icon }),
         h('div', { class: 't' }, h('b', { text: t.label === 'Walk' ? `Walk ${walkT} min` : t.label }), h('small', { text: cov ? 'Covered by formal PT 🩺' : done ? 'done' : t.sub || subs[t.id] || '' })),
         h('span', { class: 'pill xp', text: '+' + t.xp }), tick));
+    }
+    // The other app: opens Canto (the installed app from the Android app, the site in a browser). Ticked by hand,
+    // because Forge can't see what Canto logged. Shown only when it's switched on (Settings → Plan, or a plan file).
+    if ((S.settings.links || {}).canto) {
+      const cdone = !!(S.days[date] && S.days[date].canto);
+      const openCanto = () => { location.href = F.native.on() ? 'canto://review' : 'https://basdhaweio.github.io/canto/#/review'; };
+      ql.append(h('div', { class: 'qrow' + (cdone ? ' done' : ''), onClick: openCanto },
+        h('span', { class: 'emo', text: '🀄' }),
+        h('div', { class: 't' }, h('b', { text: 'Canto: 5 cards' }), h('small', { text: cdone ? 'done' : 'opens Canto · tick it here when you’re back' })),
+        h('button', { class: 'tick' + (cdone ? ' on' : ''), 'aria-label': cdone ? 'Undo' : 'Mark done', onClick: (ev) => { ev.stopPropagation(); F.store.setCanto(D(), !cdone); F.app.render(); } }, icon('check', 16))));
     }
     const nDone = tasks.filter((t) => tdone.has(t.id)).length;
     wrap.append(h('div', null, h('div', { class: 'section-title' }, h('h2', { text: 'Daily quests' }), h('span', { class: 'small muted', text: `${nDone} / ${tasks.length}` })), fpt, ql,

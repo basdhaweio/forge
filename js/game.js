@@ -45,9 +45,12 @@ F.game = (() => {
   function suggestKcal() { const b = bmr(); return b ? Math.round((b * 1.45 - 300) / 50) * 50 : null; }
   const e1rm = (w, r) => (w && r ? w * (1 + Math.min(r, 15) / 30) : 0);
   // XP for a fast builds hour by hour after the first 12 (an ordinary night): 60 at 16 h, 150 at 24 h, 200 at 36 h,
-  // and nothing extra beyond that. Ending early still earns the hours that were done.
+  // and nothing extra beyond that. Ending early still earns the hours that were done. `cap` is the ceiling the fast
+  // was logged under (settings.fast.maxH at the time): hours past it earn nothing.
   const FAST_XP = [[12, 0], [16, 60], [24, 150], [36, 200]];
-  function fastXP(hrs) {
+  const FAST_ACH = { fasts24: 24, fasts36: 36 };   // achievements for long fasts, hidden while the ceiling is below them
+  function fastXP(hrs, cap) {
+    if (cap > 0) hrs = Math.min(hrs, cap);
     if (!(hrs > FAST_XP[0][0])) return 0;
     for (let i = 1; i < FAST_XP.length; i++) {
       const [h0, x0] = FAST_XP[i - 1], [h1, x1] = FAST_XP[i];
@@ -196,7 +199,7 @@ F.game = (() => {
       else if (q.kind === 'holdMin') done = Math.floor(dates.reduce((a, d) => a + ((days[d] && days[d].holdSec) || 0), 0) / 60);
       else if (q.kind === 'protein') done = dates.filter((d) => days[d] && days[d].protein >= proteinT).length;
       // a fast belongs to the week it started in, so a Saturday-night-to-Monday 36 h fast still counts
-      else if (q.kind === 'fast') done = S.fasts.filter((f) => { const b = F.ui.ymd(new Date(f.start)); return b >= ws && b <= end && f.end - f.start >= (q.minH || 24) * 3.6e6; }).length;
+      else if (q.kind === 'fast') done = S.fasts.filter((f) => { const b = F.ui.ymd(new Date(f.start)); return b >= ws && b <= end && f.end - f.start >= (q.minH || 16) * 3.6e6; }).length;
       else if (q.kind === 'sugar') {
         const used = dates.reduce((a, d) => a + ((days[d] && days[d].treats) || 0), 0);
         const foodDays = dates.filter((d) => days[d] && days[d].foodN > 0).length;
@@ -211,22 +214,31 @@ F.game = (() => {
   }
 
   // ---------- ramping a goal up ----------
-  // A goal met three weeks running earns an offer to go up by one. Only weeks since the goals were reset (or that goal
-  // was last raised) count, and "Not yet" holds the offer back three weeks. One offer a week at most: after a raise or
+  // A goal met three weeks running earns an offer to go up by one. A week whose target was zero (a trip took the goal
+  // off that week) is skipped rather than breaking the run, so travel doesn't restart the count. The fast goal is never
+  // offered: it stays at one a week. Only weeks since the goals were reset (or that goal was last raised) count, and "Not yet" holds the offer back three weeks. One offer a week at most: after a raise or
   // a "Not yet", any other goal waits for next week.
   function rampOffer() {
     const S = F.store.load(), C = compute(), today = F.ui.today(), thisWS = F.ui.weekStart(today);
     const snooze = S.settings.rampSnooze || {}, from = S.settings.rampFrom || {};
     if (Object.values(from).some((d) => d > thisWS) || Object.values(snooze).some((d) => d >= thisWS)) return null;
     for (const q of F.data.prog().quotas) {
-      if (q.kind === 'sugar') continue;
+      if (q.kind === 'sugar' || q.kind === 'fast') continue;
       const now = C.thisWeek && C.thisWeek.list.find((x) => x.id === q.id);
       if (!now || !now.target) continue;
       if (snooze[q.id] && F.ui.daysBetween(snooze[q.id], today) < 21) continue;
       const start = [S.settings.goalsSince || '', from[q.id] || ''].sort().pop();
-      const weeks = [1, 2, 3].map((k) => F.ui.addDays(thisWS, -7 * k));
-      if (weeks.some((ws) => ws < start)) continue;
-      if (weeks.every((ws) => { const W = C.weeks[ws], x = W && W.list.find((y) => y.id === q.id); return x && x.target && x.met; })) return { id: q.id, label: q.label, icon: q.icon, target: quotaAt(S, q.id, thisWS).home ?? q.home };
+      let run = 0;
+      for (let k = 1; k <= 12 && run < 3; k++) {
+        const ws = F.ui.addDays(thisWS, -7 * k);
+        if (ws < start) break;
+        const W = C.weeks[ws], x = W && W.list.find((y) => y.id === q.id);
+        if (!x) break;
+        if (!x.target) continue;          // a zero-target week neither counts nor breaks the run
+        if (!x.met) break;
+        run++;
+      }
+      if (run >= 3) return { id: q.id, label: q.label, icon: q.icon, target: quotaAt(S, q.id, thisWS).home ?? q.home };
     }
     return null;
   }
@@ -259,7 +271,7 @@ F.game = (() => {
     };
     const T = { sessions: 0, realSessions: 0, minutes: 0, kcal: 0, volume: 0, holdSec: 0, bikeMi: 0, walkMi: 0, runMi: 0, prs: 0,
       tagCount: {}, tagDays: {}, longest: {}, countMin: {}, distBest: {}, holdBest: {}, repsBest: {}, e1rm: {}, maxW: {}, carries: {}, carryMax: {},
-      cindyBest: 0, murphRounds: 0, murphRx: 0, big4: new Set(), countPhase: {}, fasts24: 0, fasts36: 0, fastHours: 0, waterOz: 0 };
+      cindyBest: 0, murphRounds: 0, murphRx: 0, big4: new Set(), countPhase: {}, fasts16: 0, fasts24: 0, fasts36: 0, fastHours: 0, waterOz: 0 };
 
     for (const s of S.sessions) {
       const d = D(s.date), tags = s.tags || [];
@@ -324,10 +336,11 @@ F.game = (() => {
       for (const it of items) { d.water += +it.oz || 0; T.waterOz += +it.oz || 0; }
     }
     for (const f of S.fasts) {
-      const hrs = (f.end - f.start) / 3.6e6, date = F.ui.ymd(new Date(f.end));
-      T.fastHours += hrs;
+      const real = (f.end - f.start) / 3.6e6, hrs = f.maxH > 0 ? Math.min(real, f.maxH) : real, date = F.ui.ymd(new Date(f.end));
+      T.fastHours += real;
       if (hrs >= 36) T.fasts36++;
       if (hrs >= 24) T.fasts24++;
+      if (hrs >= 16) T.fasts16++;
       give(date, fastXP(hrs), 'FUEL', 'fasts');
     }
     for (const m of S.measurements) give(m.date, 50, null, 'measures');
@@ -386,7 +399,8 @@ F.game = (() => {
       minStatLevel: Math.min(...Object.values(stats).map((x) => x.level)) };
     C.metric = (name) => metric(name, C, S);
 
-    C.achievements = P.achievements.map((a) => { const v = C.metric(a.metric); return Object.assign({}, a, { value: v, unlocked: v >= a.gte, pct: Math.max(0, Math.min(1, v / a.gte)) }); });
+    C.achievements = P.achievements.map((a) => { const v = C.metric(a.metric); return Object.assign({}, a, { value: v, unlocked: v >= a.gte, pct: Math.max(0, Math.min(1, v / a.gte)) }); })
+      .filter((a) => a.unlocked || !(FAST_ACH[a.metric] > F.store.fastMax()));   // long-fast ones show only once earned
     for (const a of C.achievements) if (a.unlocked) give(null, a.xp, null, 'ach');
     C.quests = P.quests.filter((q) => S.settings.quests[q.id] !== false).map((q) => {
       const steps = q.steps.map((st) => {

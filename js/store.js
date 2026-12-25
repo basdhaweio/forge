@@ -24,12 +24,13 @@ F.store = (() => {
       theme: 'auto', location: 'home', travelLoc: 'room', phase: 1, sound: true, vibrate: true,
       walkMin: 30, schedule: null, quotas: {}, ptRoutine: null, slotPrefs: {}, runUnlocked: false,
       nutrition: { protein: null, treatsWeek: 5, kcal: null, trackKcal: true, water: null },   // water: fl oz a day, null = auto
-      fast: { day: 0, targetH: 16 },
+      fast: { day: 0, targetH: 16, maxH: 16 },   // maxH: the longest fast the app will suggest or reward
       goals: { thresholdLb: null, photoWaist: 2, photoArms: 1 },
       quests: {},
       formalPtCovers: { holds: false, mobility: false },   // what a formal PT day also counts for
+      bases: [],                // other home bases: [{id, from, to|null, label, kit:[equipment ids]}]
     },
-    trips: [],                  // [{start, end|null}]
+    trips: [],                  // [{start, end|null, kit?}] — past, current and planned
     days: {},                   // date -> {checkin:{knee,back,energy,ts}}
     sessions: [],               // logged sessions (see game.sessionXP for derived fields)
     food: {},                   // date -> [{id,name,p,sug,kcal,treat,ts}]
@@ -117,11 +118,14 @@ F.store = (() => {
 
   // ---- fasts ----
   const byStart = (a, b) => (a.start || 0) - (b.start || 0);
+  // The ceiling on fasts. A fast logged from now on carries it (maxH), and earns nothing for hours past it; fasts
+  // logged before the ceiling existed have no maxH and keep the points they had.
+  const fastMax = () => { const m = +load().settings.fast.maxH; return m > 0 ? m : 16; };
   function startFast(start, targetH) { load().activeFast = { start, targetH }; data.activeFastU = Date.now(); touch(); save(); }
   function endFast(end) {
     const f = load().activeFast;
     if (!f) return null;
-    const rec = { id: F.ui.uid(), start: f.start, end, targetH: f.targetH, ts: Date.now() };
+    const rec = { id: F.ui.uid(), start: f.start, end, targetH: f.targetH, maxH: fastMax(), ts: Date.now() };
     data.fasts.push(rec); data.fasts.sort(byStart); data.activeFast = null; data.activeFastU = Date.now(); touch(); save();
     return rec;
   }
@@ -129,7 +133,7 @@ F.store = (() => {
   function setFastStart(start) { const f = load().activeFast; if (!f) return; f.start = start; data.activeFastU = Date.now(); touch(); save(); }
   // A fast that was finished but never timed.
   function addFast(start, end, targetH) {
-    const rec = { id: F.ui.uid(), start, end, targetH: targetH || 24, ts: Date.now() };
+    const rec = { id: F.ui.uid(), start, end, targetH: targetH || 16, maxH: fastMax(), ts: Date.now() };
     load().fasts.push(rec); data.fasts.sort(byStart); touch(); save();
     return rec;
   }
@@ -143,17 +147,20 @@ F.store = (() => {
   function removeMeasurement(id) { data.measurements = data.measurements.filter((x) => x.id !== id); tomb('measurements', id); save(); }
 
   // ---- travel ----
-  // trips: [{start, end|null}], kept sorted and never overlapping or back to back. end null = still away.
+  // trips: [{start, end|null, kit?}], kept sorted and never overlapping or back to back. end null = still away.
+  // A trip can be set ahead: travel mode then turns on and off by the dates. kit is that trip's default travel kit.
   const covers = (t, date) => t.start <= date && (!t.end || t.end >= date);
   const sameTrip = (a, b) => a === b || (a.start === b.start && (a.end || null) === (b.end || null));
   function isTravel(date) { return load().trips.some((t) => covers(t, date)); }
   function tripOn(date) { return load().trips.find((t) => covers(t, date)) || null; }
   function tidyTrips() {
-    const out = [];
+    const out = [], today = F.ui.today();
     for (const t of data.trips.filter((x) => x && x.start && (!x.end || x.end >= x.start)).sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0))) {
       const last = out[out.length - 1];
-      if (last && (!last.end || F.ui.addDays(last.end, 1) >= t.start)) { if (last.end && (!t.end || t.end > last.end)) last.end = t.end || null; }
-      else out.push({ start: t.start, end: t.end || null });
+      // A trip that is still open doesn't swallow one planned for later: that one waits for this one to end.
+      const meets = last && (last.end ? F.ui.addDays(last.end, 1) >= t.start : t.start <= today);
+      if (meets) { if (last.end && (!t.end || t.end > last.end)) last.end = t.end || null; if (!last.kit && t.kit) last.kit = t.kit; }
+      else out.push(Object.assign({ start: t.start, end: t.end || null }, t.kit ? { kit: t.kit } : {}));
     }
     data.trips = out;
   }
@@ -166,21 +173,44 @@ F.store = (() => {
     save();
   }
   // Add a trip after the fact, or change the dates of one (pass the trip being edited). Trips that meet are merged.
-  function setTrip(old, start, end) {
+  function setTrip(old, start, end, kit) {
     load();
     if (old) data.trips = data.trips.filter((t) => !sameTrip(t, old));
-    data.trips.push({ start, end: end || null });
+    kit = kit || (old && old.kit) || null;
+    data.trips.push(Object.assign({ start, end: end || null }, kit ? { kit } : {}));
     tidyTrips(); save();
   }
+  // The next trip that hasn't started yet.
+  function nextTrip(date = F.ui.today()) { return load().trips.find((t) => t.start > date) || null; }
+
+  // ---- home bases ----
+  // A second home (settings.bases): a stay with its own equipment list that keeps the full home goals, where a trip
+  // would shrink them. On its days "home" means that kit. A trip on the same day wins.
+  function baseOn(date) {
+    if (isTravel(date)) return null;
+    return (load().settings.bases || []).find((b) => b && b.from <= date && (!b.to || b.to >= date)) || null;
+  }
+  function setBase(b) {
+    const list = load().settings.bases || (data.settings.bases = []);
+    const rec = { id: b.id || F.ui.uid(), from: b.from, to: b.to || null, label: (b.label || '').trim() || 'Second home', kit: [...new Set(b.kit || [])] };
+    const i = list.findIndex((x) => x.id === rec.id);
+    if (i >= 0) list[i] = rec; else list.push(rec);
+    list.sort((x, y) => (x.from < y.from ? -1 : x.from > y.from ? 1 : 0));
+    save();
+    return rec;
+  }
+  function removeBase(id) { const S = load(); S.settings.bases = (S.settings.bases || []).filter((b) => b.id !== id); save(); }
   function removeTrip(old) { load(); data.trips = data.trips.filter((t) => !sameTrip(t, old)); save(); }
   // Where a day's plan is built for. Home or gym is picked per day and resets to home. A travel day uses the hotel
   // room or hotel gym picked for that day, else whichever was chosen last while travelling.
   function location(date = F.ui.today()) {
     const S = load(), own = S.days[date] && S.days[date].loc;
-    if (isTravel(date)) return own === 'room' || own === 'hotelgym' ? own : S.settings.travelLoc;
+    if (isTravel(date)) return own === 'room' || own === 'hotelgym' ? own : (tripOn(date) || {}).kit || S.settings.travelLoc;
     return own === 'gym' ? 'gym' : 'home';
   }
   function setLocation(date, loc) { const d = day(date); d.loc = loc; d.locTs = Date.now(); touch(); save(); }
+  // The "Canto: 5 cards" row on Today is ticked by hand: Forge can't see what the other app logged.
+  function setCanto(date, on) { const d = day(date); d.canto = !!on; d.cantoTs = Date.now(); touch(); save(); }
 
   // ---- merging: backups and sync use the same rules ----
   const stamp = (x) => x.u || x.ts || 0;
@@ -207,7 +237,7 @@ F.store = (() => {
       ids(d.sessions), ids(d.measurements), ids(d.fasts), ids(d.foods),
       Object.keys(food).sort().map((k) => k + '=' + ids(food[k])).join(';'),
       Object.keys(water).sort().map((k) => k + '=' + ids(water[k])).join(';'),
-      Object.keys(days).sort().map((k) => k + '=' + ((days[k] && days[k].checkin && days[k].checkin.ts) || 0) + '/' + ((days[k] && days[k].locTs) || 0)).join(';'),
+      Object.keys(days).sort().map((k) => k + '=' + ((days[k] && days[k].checkin && days[k].checkin.ts) || 0) + '/' + ((days[k] && days[k].locTs) || 0) + '/' + ((days[k] && days[k].cantoTs) || 0)).join(';'),
       Object.entries(d.deleted || {}).map(([k, v]) => k + ':' + Object.keys(v || {}).sort().join(',')).sort().join(';'),
       d.prefsU || 0, d.activeFastU || 0,
       Object.keys(seen.ach || {}).length, Object.keys(seen.steps || {}).length, Object.keys(seen.weeks || {}).length, Object.keys(seen.q || {}).length, seen.level || 1,
@@ -238,6 +268,7 @@ F.store = (() => {
       const mine = d.days[date] || (d.days[date] = {});
       if (dd.checkin && (!mine.checkin || (dd.checkin.ts || 0) > (mine.checkin.ts || 0))) mine.checkin = dd.checkin;
       if (dd.loc && (dd.locTs || 0) > (mine.locTs || 0)) { mine.loc = dd.loc; mine.locTs = dd.locTs; }
+      if ((dd.cantoTs || 0) > (mine.cantoTs || 0)) { mine.canto = !!dd.canto; mine.cantoTs = dd.cantoTs; }
     }
     if (inc.profile.onboarded && (preferRemotePrefs || !d.profile.onboarded || (inc.prefsU || 0) > (d.prefsU || 0))) {
       for (const k of PREFS) d[k] = inc[k];
@@ -272,8 +303,8 @@ F.store = (() => {
 
   return { load, save, saveNow, rev: () => rev, onChange, addSession, updateSession, removeSession, sessionsOn,
     day, checkin, setCheckin, foodOn, addFood, removeFood, addCustomFood, updateCustomFood, removeCustomFood, waterOn, addWater, removeWater,
-    startFast, endFast, cancelFast, removeFast, setFastStart, addFast, addMeasurement, updateMeasurement, removeMeasurement,
-    isTravel, tripOn, startTrip, endTrip, setTrip, removeTrip, location, setLocation, merge, snapshot, digest, exportJSON, importJSON, reset };
+    startFast, endFast, cancelFast, removeFast, setFastStart, addFast, fastMax, addMeasurement, updateMeasurement, removeMeasurement,
+    isTravel, tripOn, nextTrip, startTrip, endTrip, setTrip, removeTrip, baseOn, setBase, removeBase, location, setLocation, setCanto, merge, snapshot, digest, exportJSON, importJSON, reset };
 })();
 
 /* Units: everything is stored in lb / in / mi / fl oz; converted only for display and input. */

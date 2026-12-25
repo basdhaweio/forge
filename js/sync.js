@@ -6,11 +6,12 @@ window.F = window.F || {};
 F.sync = (() => {
   const KEY = 'forge.sync';
   const FILE = 'forge-sync.json';
+  const PLAN_FILE = 'forge-plan.json';   // a plan update left in the same gist (js/plan.js); saving never touches it
   const DESC = 'Forge sync — private training data (secret gist; don’t share the link)';
   const API = 'https://api.github.com';
   const ITER = 210000;
   let cfg = read();
-  let busy = false, again = false, timer = null, status = 'idle', listeners = [];
+  let busy = false, again = false, timer = null, status = 'idle', listeners = [], planText = null;
 
   function read() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
   function persist() { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) { /* storage full or blocked */ } }
@@ -63,6 +64,8 @@ F.sync = (() => {
   // ---------- gist I/O ----------
   async function readGist(id, pass) {
     const g = await gh('/gists/' + id);
+    const pf = g.files && g.files[PLAN_FILE];
+    planText = pf && !pf.truncated ? pf.content : null;
     const f = g.files && g.files[FILE];
     if (!f) return null;
     const text = f.truncated ? await fetch(f.raw_url, { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error('Could not read the gist file'); return r.text(); }) : f.content;
@@ -103,6 +106,7 @@ F.sync = (() => {
       cfg.lastSync = Date.now(); cfg.error = null; persist();
       setStatus('ok');
       if (changed) applyRemoteChanges();
+      if (planText && F.plan) F.plan.fromGist(planText);
       return changed;
     } catch (e) {
       cfg.error = e.message; persist();
@@ -180,5 +184,5 @@ F.sync = (() => {
     if (connected()) setTimeout(() => syncNow({ quiet: true }), 1200);
   }
 
-  return { start, connect, disconnect, syncNow, schedule, setPassphrase, info, onStatus, connected, _codec: { encode, decode } };
+  return { start, connect, disconnect, syncNow, schedule, setPassphrase, info, onStatus, connected, passphrase: () => cfg.passphrase || null, _codec: { encode, decode } };
 })();

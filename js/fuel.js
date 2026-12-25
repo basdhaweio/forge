@@ -210,8 +210,14 @@
   };
 
   // ---------- fasting ----------
+  // The ceiling (settings.fast.maxH, 16 h unless a plan says otherwise): no target, stage or message goes past it.
+  const maxH = () => F.store.fastMax();
+  F.fastTargets = () => [16, 24, 36].filter((v) => v <= maxH());
+  const goalH = (v) => Math.min(v || F.store.load().settings.fast.targetH || 16, maxH());
+  const targetSeg = (cur, on) => (F.fastTargets().length > 1 ? F.ui.seg(F.fastTargets().map((v) => ({ v, label: v + ' h' })), cur, on) : null);
+  const eatNow = () => `You’ve reached ${maxH()} hours. Time to eat.`;
   function stageAt(hrs) {
-    const st = F.data.prog().fastingStages;
+    const st = F.data.prog().fastingStages.filter((x) => x.h <= maxH());
     let i = 0;
     for (let k = 0; k < st.length; k++) if (hrs >= st[k].h) i = k;
     return { i, cur: st[i], next: st[i + 1] || null, all: st };
@@ -255,7 +261,7 @@
     if (S.activeFast) { location.hash = '#/fuel'; return; }
     const now = Date.now();
     const evenings = eveningChips(now);
-    let goal = target || S.settings.fast.targetH || 24;
+    let goal = goalH(target);
     const note = h('div', { class: 'callout small' });
     const paint = () => {
       const t = tp.get(), hrs = (Date.now() - t) / 3.6e6;
@@ -272,7 +278,7 @@
     const tp = timePicker(earlier ? evenings.find((c) => new Date(c.t).getHours() === 20).t : now, [{ t: now, label: 'Just now' }].concat(evenings), paint);
     const sh = sheet(h('div', { class: 'stack' },
       h('h2', { text: '⏳ Start a fast' }),
-      h('div', { class: 'row between' }, h('span', { class: 'small muted', text: 'Target' }), F.ui.seg([{ v: 16, label: '16 h' }, { v: 24, label: '24 h' }, { v: 36, label: '36 h' }], goal, (v) => { goal = v; paint(); })),
+      h('div', { class: 'row between' }, h('span', { class: 'small muted', text: 'Target' }), targetSeg(goal, (v) => { goal = v; paint(); }) || h('b', { text: goal + ' h' })),
       h('div', null, h('b', { text: 'When did you finish your last meal?' }), h('div', { class: 'small muted', text: 'Didn’t start the timer at the time? Pick when you stopped eating and the clock catches up.' })),
       tp.el, note,
       h('button', { class: 'btn fire big block', onClick: () => {
@@ -295,7 +301,7 @@
     const ws = F.ui.weekStart(date), we = F.ui.addDays(ws, 6);
     const best = S.fasts.filter((f) => { const d = F.ui.ymd(new Date(f.start)); return d >= ws && d <= we; })
       .sort((a, b) => (b.end - b.start) - (a.end - a.start))[0] || null;
-    const goalH = (F.data.prog().quotas.find((q) => q.id === 'fast') || {}).minH || 24;
+    const goalH = (F.data.prog().quotas.find((q) => q.id === 'fast') || {}).minH || 16;
     const met = !!best && best.end - best.start >= goalH * 3.6e6;
     const planned = F.ui.addDays(ws, (fd + 6) % 7);   // this week's planned day (weeks start on Monday)
     const next = met || planned < date ? F.ui.addDays(planned, 7) : planned;
@@ -309,9 +315,10 @@
     const f = S.activeFast;
     if (f) {
       const hrs = (Date.now() - f.start) / 3.6e6, sa = stageAt(hrs);
+      const top = hrs >= maxH();
       return h('a', { href: '#/fuel', 'data-fastmini': '1', class: 'row nowrap', style: { color: 'inherit' } },
         F.ui.ring(hrs / f.targetH, { size: 54, stroke: 6, label: Math.floor(hrs) + 'h', color: 'var(--purple)' }),
-        h('div', { class: 'grow' }, h('b', { text: `${sa.cur.icon} ${sa.cur.name}` }), h('div', { class: 'small muted', text: `${hm(hrs)} fasted · target ${f.targetH} h (${when(f.start + f.targetH * 3.6e6)})` })), icon('chevron', 16));
+        h('div', { class: 'grow' }, h('b', { text: top ? eatNow() : `${sa.cur.icon} ${sa.cur.name}` }), h('div', { class: 'small muted', text: top ? `${hm(hrs)} fasted · tap to end it` : `${hm(hrs)} fasted · target ${f.targetH} h (${when(f.start + f.targetH * 3.6e6)})` })), icon('chevron', 16));
     }
     const C = F.game.compute();
     const q = C.thisWeek && C.thisWeek.list.find((x) => x.id === 'fast');
@@ -321,7 +328,7 @@
     const isDay = F.ui.dow(date) === fd, eve = F.ui.dow(F.ui.addDays(date, 1)) === fd;
     const msg = W.best ? `⏳ This week so far: ${hm((W.best.end - W.best.start) / 3.6e6)} on ${W.dayOf(W.best)}. A fast of ${W.goalH} h or more before Sunday completes the goal.`
       : isDay ? '⏳ Fast day — not running yet. Started last night? Tap Start and pick the time.'
-      : eve ? `⏳ Fast starts tonight after dinner — ${(S.settings.fast.targetH || 24) >= 24 ? 'through tomorrow evening' : 'until about lunch tomorrow'}.`
+      : eve ? `⏳ Fast starts tonight after dinner — ${goalH() >= 24 ? 'through tomorrow evening' : 'until about lunch tomorrow'}.`
       : W.passed ? `⏳ ${F.ui.DAYS[fd]}’s fast didn’t happen — any day before Sunday still counts.`
       : `⏳ Weekly fast · planned for ${F.ui.DAYS[fd]}`;
     return h('div', { class: 'row between nowrap' }, h('span', { class: 'small', text: msg }), h('button', { class: 'btn xs' + (isDay || eve ? ' primary' : ''), text: 'Start', onClick: () => F.fastSheet() }));
@@ -332,15 +339,15 @@
     const card = h('div', { class: 'card' });
     const f = S.activeFast;
     if (!f) {
-      let target = S.settings.fast.targetH || 24;
+      let target = goalH();
       const today = F.ui.today(), W = fastWeek(today);
       const fastLen = (f) => hm((f.end - f.start) / 3.6e6);
       const status = W.met ? h('div', { class: 'callout green small mt-s', text: `✓ This week’s fast is done — ${fastLen(W.best)} on ${W.dayOf(W.best)}. Next one ${nextText(W.next, today)}.` })
-        : W.best ? h('div', { class: 'callout small mt-s', text: `This week so far: ${fastLen(W.best)} on ${W.dayOf(W.best)} (+${F.game.fastXP((W.best.end - W.best.start) / 3.6e6)} XP). A fast of ${W.goalH} h or more before Sunday completes the weekly goal.` })
+        : W.best ? h('div', { class: 'callout small mt-s', text: `This week so far: ${fastLen(W.best)} on ${W.dayOf(W.best)} (+${F.game.fastXP((W.best.end - W.best.start) / 3.6e6, W.best.maxH)} XP). A fast of ${W.goalH} h or more before Sunday completes the weekly goal.` })
         : W.passed ? h('div', { class: 'callout small mt-s', text: `${F.ui.DAYS[W.fd]} has passed this week — a fast any day before Sunday still counts.` })
         : null;
       card.append(h('div', { class: 'eyebrow', text: '⏳ Weekly fast' }),
-        h('div', { class: 'row between' }, h('b', { text: `Target ${target} h · next ${nextText(W.next, today)}` }), F.ui.seg([{ v: 16, label: '16 h' }, { v: 24, label: '24 h' }, { v: 36, label: '36 h' }], target, (v) => { target = v; })),
+        h('div', { class: 'row between' }, h('b', { text: `Target ${target} h · next ${nextText(W.next, today)}` }), targetSeg(target, (v) => { target = v; })),
         status,
         h('p', { class: 'small muted mt-s', text: 'Start the timer when you finish your last meal. Forgot to? “I started earlier” sets the clock back to when you stopped eating. It walks you through what your body is doing hour by hour.' }),
         h('div', { class: 'btngroup mt' },
@@ -353,22 +360,24 @@
     const stageBox = h('div');
     const stagesBar = h('div', { class: 'stages' });
     const meta = h('div', { class: 'small muted' });
+    const top = h('div', { class: 'callout green mt', hidden: true }, h('b', { text: eatNow() }), ' Break it with a protein-forward, normal-sized meal, then tap End fast.');
     const paint = () => {
       const hrs = (Date.now() - f.start) / 3.6e6, sa = stageAt(hrs);
+      top.hidden = hrs < maxH();
       clock.textContent = F.ui.hms((Date.now() - f.start) / 1000);
       stagesBar.innerHTML = '';
       sa.all.forEach((st, k) => stagesBar.append(h('i', { class: k < sa.i ? 'on' : k === sa.i ? 'cur' : '', title: `${st.h} h · ${st.name}` })));
       stageBox.replaceChildren(h('div', { class: 'stage-now' }, h('span', { class: 'si', text: sa.cur.icon }), h('div', null, h('b', { text: sa.cur.name + ' · ' + sa.cur.h + ' h+' }), h('div', { class: 'small muted', text: sa.cur.desc }))));
       const endAt = f.start + f.targetH * 3.6e6;
-      const xpNow = F.game.fastXP(hrs);
+      const xpNow = F.game.fastXP(hrs, maxH());
       meta.textContent = (sa.next ? `Next: ${sa.next.name} in ${hm(sa.next.h - hrs)} · ` : '') + (hrs < f.targetH ? `Target ${f.targetH} h at ${when(endAt)}` : `Target reached ${hm(hrs - f.targetH)} ago`)
-        + (xpNow ? ` · +${xpNow} XP so far` : ' · XP starts after 12 h');
+        + (xpNow ? ` · +${xpNow} XP${hrs >= maxH() ? '' : ' so far'}` : ' · XP starts after 12 h');
     };
     paint();
     const iv = setInterval(() => { if (!document.body.contains(card)) { clearInterval(iv); return; } paint(); }, 1000);
     card.append(h('div', { class: 'row between' }, h('div', { class: 'eyebrow', style: { marginBottom: 0 }, text: `⏳ Fasting since ${when(f.start)}` }),
         h('div', { class: 'row', style: { gap: '6px' } }, h('button', { class: 'btn xs ghost', onClick: () => fixStart(rerender) }, icon('edit', 13), 'Fix start'), pill(`target ${f.targetH} h`, 'purple'))),
-      clock, stagesBar, meta, h('div', { class: 'mt' }, stageBox),
+      clock, stagesBar, meta, top, h('div', { class: 'mt' }, stageBox),
       h('details', { class: 'acc mt' }, h('summary', { text: 'Fasting tips' }), h('div', { class: 'acc-body' }, h('ul', { class: 'cues' }, P.fastingTips.map((t) => h('li', { class: 'small', text: t }))))),
       h('div', { class: 'btngroup mt' }, h('button', { class: 'btn primary', onClick: () => endFast(rerender) }, 'End fast'), h('button', { class: 'btn ghost sm', text: 'Cancel (didn’t count)', onClick: async () => { if (await confirmDlg('Cancel this fast without logging it?', { ok: 'Cancel fast', danger: true })) { F.store.cancelFast(); rerender(); } } })));
     return card;
@@ -402,10 +411,10 @@
     if (!f) return;
     const note = h('div', { class: 'callout small' });
     const paint = () => {
-      const hrs = (tp.get() - f.start) / 3.6e6, xp = F.game.fastXP(hrs);
+      const hrs = (tp.get() - f.start) / 3.6e6, xp = F.game.fastXP(hrs, maxH());
       note.className = 'callout small' + (hrs <= 0 ? ' amber' : xp ? ' green' : '');
-      note.replaceChildren(h('b', { text: hrs <= 0 ? 'That’s before the fast started.' : hrs >= f.targetH ? `You made it — ${hm(hrs)}.` : hrs >= 24 ? `${hm(hrs)} — past the 24-hour mark.` : `${hm(hrs)} fasted.` }),
-        hrs <= 0 ? '' : ' ' + (hrs >= 24 || hrs >= f.targetH ? `+${xp} XP. Break it with a protein-forward, normal-sized meal.` : xp ? `+${xp} XP for the hours you did. Ending when your body says so is the right call.` : 'The first 12 hours don’t earn fast XP, but it’s logged. No harm in stopping.'));
+      note.replaceChildren(h('b', { text: hrs <= 0 ? 'That’s before the fast started.' : hrs >= f.targetH ? `You made it — ${hm(hrs)}.` : `${hm(hrs)} fasted.` }),
+        hrs <= 0 ? '' : ' ' + (hrs >= f.targetH ? `+${xp} XP. Break it with a protein-forward, normal-sized meal.` : xp ? `+${xp} XP for the hours you did. Ending when your body says so is the right call.` : 'The first 12 hours don’t earn fast XP, but it’s logged. No harm in stopping.'));
     };
     const tp = timePicker(Date.now(), [{ t: Date.now(), label: 'Just now' }], paint);
     const sh = sheet(h('div', { class: 'stack' },
@@ -419,11 +428,11 @@
           F.store.endFast(end);
           sh.close();
           F.timer.sfx('done');
-          F.ui.xpFloat(F.game.fastXP(hrs), '🍗');
+          F.ui.xpFloat(F.game.fastXP(hrs, maxH()), '🍗');
           F.game.afterChange();
           rerender();
         } }),
-        h('button', { class: 'btn ghost', text: 'Keep going', onClick: () => sh.close() }))));
+        h('button', { class: 'btn ghost', text: (Date.now() - f.start) / 3.6e6 >= maxH() ? 'Not yet' : 'Keep going', onClick: () => sh.close() }))));
     paint();
   }
   // A fast that's already over and was never timed.
@@ -431,12 +440,12 @@
     const now = Date.now();
     const eve = eveningChips(now).find((c) => new Date(c.t).getHours() === 20).t;
     const startIn = h('input', { type: 'datetime-local', value: dtLocal(eve - 24 * 3.6e6), max: dtLocal(now) });
-    const endIn = h('input', { type: 'datetime-local', value: dtLocal(eve), max: dtLocal(now) });
+    const endIn = h('input', { type: 'datetime-local', value: dtLocal(eve - 24 * 3.6e6 + Math.min(24, maxH()) * 3.6e6), max: dtLocal(now) });
     const note = h('div', { class: 'callout small' });
     const read = () => { const a = fromDt(startIn.value), b = fromDt(endIn.value); return { a, b, hrs: a === null || b === null ? null : (b - a) / 3.6e6 }; };
     const problem = ({ a, b, hrs }) => (hrs === null ? 'Set both times.' : hrs <= 0 ? 'The meal after has to come later than the meal before.' : hrs > MAX_H ? 'That’s more than 4 days — check the dates.' : b > Date.now() + 60000 ? 'The end is in the future — if it’s still going, start the timer instead.' : clash(a, b, true));
     const paint = () => {
-      const r = read(), bad = problem(r), xp = bad ? 0 : F.game.fastXP(r.hrs);
+      const r = read(), bad = problem(r), xp = bad ? 0 : F.game.fastXP(r.hrs, maxH());
       note.className = 'callout small' + (bad ? ' amber' : xp ? ' green' : '');
       note.textContent = bad || `${hm(r.hrs)} fasted${xp ? ` · +${xp} XP` : ' — the first 12 hours earn no fast XP, but it’s logged'}.`;
     };
@@ -451,10 +460,10 @@
       h('button', { class: 'btn primary block', text: 'Log it', onClick: () => {
         const r = read(), bad = problem(r);
         if (bad) { toast(bad, 2600); return; }
-        F.store.addFast(r.a, r.b, r.hrs >= 36 ? 36 : r.hrs >= 24 ? 24 : 16);
+        F.store.addFast(r.a, r.b, Math.min(r.hrs >= 36 ? 36 : r.hrs >= 24 ? 24 : 16, maxH()));
         sh.close();
         F.timer.sfx('done');
-        F.ui.xpFloat(F.game.fastXP(r.hrs), '🍗');
+        F.ui.xpFloat(F.game.fastXP(r.hrs, maxH()), '🍗');
         F.game.afterChange();
         rerender();
       } })));
@@ -524,7 +533,7 @@
       const hist = h('div', { class: 'card tight' });
       for (const x of past) {
         const hrs = (x.end - x.start) / 3.6e6;
-        hist.append(h('div', { class: 'foodrow' }, h('div', { text: F.ui.fmtDate(F.ui.ymd(new Date(x.start))) }), h('div', { class: 'm', text: hm(hrs) + (hrs >= 24 ? ' ✓' : '') }),
+        hist.append(h('div', { class: 'foodrow' }, h('div', { text: F.ui.fmtDate(F.ui.ymd(new Date(x.start))) }), h('div', { class: 'm', text: hm(hrs) + (hrs >= 16 ? ' ✓' : '') }),
           h('button', { class: 'btn xs ghost', 'aria-label': 'Delete', onClick: async () => { if (await confirmDlg('Delete this fast?', { ok: 'Delete', danger: true })) { F.store.removeFast(x.id); rerender(); } } }, icon('x', 14))));
       }
       hist.classList.add('mt-s');

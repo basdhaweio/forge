@@ -13,7 +13,7 @@ Same stack as Canto: a static PWA, vanilla JS with no build step, installable on
 - **Today**: a morning check-in (knees, back, energy), this week's goals, what's been done today, 4 daily quests (check-in, PT, stretch, water) and a fuel snapshot.
   - **Weekly goals** start at once a week each: PT, strength, holds, a walk, yoga or stretch, a protein day, a 16 h fast and the treat budget. Krav, the 4×4, Zone 2 and Murph prep are off until you turn them on (Settings → Program → Weekly goals).
   - **Any single thing counts.** Tap a goal (or the PT or Stretch quest) and pick an exercise that fits the day, with recent ones first; three sets of clamshells is a PT day. The whole PT routine, holds or stretch session sits at the top of the list for days you want it.
-  - **Nothing is scheduled.** There's no plan for the day to fall behind on. A goal hit three weeks running offers to go up by one from the next Monday, at most one offer a week, and earlier weeks keep the targets they had.
+  - **Nothing is scheduled.** There's no plan for the day to fall behind on. A goal hit three weeks running offers to go up by one from the next Monday (a week a trip took the goal off is skipped, not counted against it, and the fast goal is never raised), at most one offer a week, and earlier weeks keep the targets they had.
 - **Catch up on a day you forgot**: the strip above Today shows the last seven days, with what each earned and which were missed. Tap one to open that day, then tick its PT and stretching, check in, log food or a few sets, and mark a session done or fill in its sets and weights. The + button can also log to yesterday or any earlier day.
 - **Formal PT days**: one tap on 🩺 "Formal PT today?" logs a clinic or PT Pilates session as PT and covers the home PT routine for the day. Settings → Program can let it cover holds and stretching too.
 - **Adapts**:
@@ -30,6 +30,7 @@ Same stack as Canto: a static PWA, vanilla JS with no build step, installable on
   - An isometric hold timer that tracks your personal record
   - A guided yoga/mobility flow
   - A round counter for Murph/Cindy
+- **Plan, trips and reminders** (docs/PLAN.md): a private plan file can set goals, fast settings, trips, home bases and appointments, and shows what it would change before anything is applied. Trips can be set ahead, a second home base keeps full home goals with its own kit, fasts stop at a 16-hour ceiling, and the Android app can send a few reminders while closed.
 - **Fuel**:
   - A protein target (0.6 g/lb by default while training is light; set your own in Settings when lifting picks up)
   - **Water** by the glass or bottle against a daily target (half your bodyweight in ounces to start), with a one-tap button on Today
@@ -37,7 +38,7 @@ Same stack as Canto: a static PWA, vanilla JS with no build step, installable on
   - **Meals**: build a meal from ingredients once (it totals the protein and calories), then log it with one tap; a chocolate protein smoothie is included
   - Protein by portion ("palm of chicken, meat or fish" ≈ 30 g), so no weighing
   - Optional calories
-  - A **fasting timer** (16, 24 or 36 h target) that walks through what the body is doing hour by hour. It can be started from when you last ate (“last night 8 PM”), have its start fixed, be ended at the time you actually ate, or take a fast you never timed
+  - A **fasting timer** (16 h, the ceiling unless a plan raises it) that walks through what the body is doing hour by hour. It can be started from when you last ate (“last night 8 PM”), have its start fixed, be ended at the time you actually ate, or take a fast you never timed
 - **Body**: monthly tape measurements with trends, the V-taper ratio and waist-to-height ratio.
 - **Sync** (Settings → Sync): keeps your phone and laptop in step through a secret gist on your GitHub account, optionally encrypted with a passphrase.
 - **Plan for your PT** (Settings → Program): a printable page with the weekly goals, every exercise the plan uses at home, their knee and back flags, and the rules the app follows.

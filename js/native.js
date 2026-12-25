@@ -55,6 +55,8 @@ F.native = (() => {
       const today = F.ui.today();
       if (what === 'water') F.logWater(today, +arg > 0 ? F.u.vIn(+arg) : F.waterCup(), () => F.app.render());
       else if (what === 'pt') F.tickTask('pt', today);
+      else if (what === 'ptvisit') F.logFormalOnce(today);          // the "Log PT?" reminder
+      else if (what === 'ptpick') F.pickPT(today);                  // "One PT exercise", opened from Canto
       else if (what === 'fast') { if (F.store.load().activeFast) location.hash = '#/fuel'; else F.fastSheet(); }
       else if (what === 'log') F.quickMenu();
     }, 80);

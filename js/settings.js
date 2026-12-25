@@ -123,7 +123,7 @@
             numField('Protein target (g/day)', n.protein, (v) => { n.protein = v; save(); }, { placeholder: String(F.game.proteinTarget()) + ' (auto)', step: 5 }),
             numField('Treats per week', n.treatsWeek, (v) => { n.treatsWeek = v === null ? 5 : Math.max(0, v); save(); }, { step: 0.5 })),
           h('div', { class: 'field' }, h('span', { class: 'small muted', text: 'Weekly fast day' }), h('select', { onChange: (e) => { st.settings.fast.day = +e.target.value; save(); } }, F.ui.DAYS.map((d, i) => h('option', { value: i, selected: st.settings.fast.day === i, text: d })))),
-          h('div', { class: 'field' }, h('span', { class: 'small muted', text: 'Fast length' }), seg([{ v: 16, label: '16 h' }, { v: 24, label: '24 h' }, { v: 36, label: '36 h' }], st.settings.fast.targetH, (v) => { st.settings.fast.targetH = v; save(); }))),
+          h('div', { class: 'field' }, h('span', { class: 'small muted', text: 'Fast length' }), F.fastTargets().length > 1 ? seg(F.fastTargets().map((v) => ({ v, label: v + ' h' })), st.settings.fast.targetH, (v) => { st.settings.fast.targetH = v; save(); }) : h('b', { text: F.store.fastMax() + ' hours' }))),
         h('p', { class: 'small muted mt', text: 'Auto protein is 0.6 g per lb of bodyweight — enough while training is light; set your own when lifting picks up. A treat is a cookie, brownie, muffin or soda; small ones count half, a slice of cake or a big bakery cookie counts double. Fruit and milk don’t count. No weighing, no sugar grams.' }),
         h('div', { class: 'tiny muted mt-s', text: F.data.prog().fastingCaution }),
         nav(() => { st.profile.onboarded = true; if (!st.equipment) st.equipment = JSON.parse(JSON.stringify(P.kits)); F.store.saveNow(); location.hash = '#/'; setTimeout(() => F.ui.celebrate({ icon: '⚒️', eyebrow: 'Character created', title: 'Level 1 · Recruit', sub: 'Check in, knock out your PT, and the numbers start going up.' }), 300); }, 'Start training'));
@@ -193,6 +193,30 @@
     wrap.append(sec('equipment', 'Equipment', eqTabs, eqBox,
       h('button', { class: 'btn xs ghost mt-s', text: 'Reset this kit', onClick: () => { st.equipment[eqLoc] = P.kits[eqLoc].slice(); save(); drawEq(); } })));
 
+    // Trips & home bases
+    const today = F.ui.today(), MD = { month: 'short', day: 'numeric' };
+    const span = (a, b) => (!b ? 'from ' + F.ui.fmtDate(a, MD) : a === b ? F.ui.fmtDate(a, MD) : F.ui.fmtDate(a, MD) + ' – ' + F.ui.fmtDate(b, MD));
+    const trips = st.trips.filter((t) => !t.end || t.end >= today), bases = (s.bases || []).filter((b) => !b.to || b.to >= today);
+    const prow = (emo, title, sub, onEdit) => h('div', { class: 'row nowrap', style: { padding: '6px 0', borderBottom: '1px solid var(--border)' } }, h('span', { text: emo }),
+      h('div', { class: 'grow' }, h('b', { text: title }), h('div', { class: 'small muted', text: sub })), h('button', { class: 'btn xs ghost', text: 'Edit', onClick: onEdit }));
+    wrap.append(sec('places', 'Trips & home bases',
+      h('p', { class: 'small muted', text: 'Set a trip ahead and travel mode turns on and off by itself: travel kit, weekly goals scaled to the days away. A home base is a longer stay somewhere with its own equipment — the weekly goals stay exactly as they are at home.' }),
+      trips.map((t) => prow('✈️', span(t.start, t.end), (t.start > today ? 'Planned' : 'Away now') + ' · ' + F.data.loc(t.kit || s.travelLoc).label, () => F.tripSheet({ trip: t }))),
+      bases.map((b) => prow('🏡', b.label, span(b.from, b.to) + ' · ' + (b.kit.length ? b.kit.length + ' pieces of equipment' : 'no equipment'), () => F.baseSheet(b))),
+      !trips.length && !bases.length ? h('div', { class: 'small muted', text: 'Nothing planned.' }) : null,
+      h('div', { class: 'btngroup mt' },
+        h('button', { class: 'btn sm', text: '✈️ Plan a trip', onClick: () => F.tripSheet({ date: F.ui.addDays(today, 1) }) }),
+        h('button', { class: 'btn sm', text: '🏡 Add a home base', onClick: () => F.baseSheet(null) }))));
+
+    // Plan
+    const linkCb = h('input', { type: 'checkbox', checked: !!(s.links || {}).canto });
+    linkCb.addEventListener('change', () => { (s.links || (s.links = {})).canto = linkCb.checked; save(); });
+    wrap.append(sec('plan', 'Plan', F.plan.settingsBox(),
+      h('label', { class: 'toggle mt' }, linkCb, h('span', null, 'Show “Canto: 5 cards” on Today', h('div', { class: 'tiny muted', text: 'A row that opens the Canto app. You tick it yourself.' })))));
+
+    // Reminders
+    wrap.append(sec('reminders', 'Reminders', F.remind.settingsBox()));
+
     // Nutrition
     const n = s.nutrition;
     const tk = h('input', { type: 'checkbox', checked: n.trackKcal });
@@ -207,7 +231,7 @@
       h('p', { class: 'tiny muted', text: 'Suggested calories = estimated maintenance minus 300 — a gentle deficit that trims the waist while you build. Protein matters more than hitting a calorie number exactly. Auto water is half your bodyweight in ounces.' }),
       h('div', { class: 'fieldrow mt' },
         h('label', { class: 'field' }, h('span', { text: 'Fast day' }), h('select', { onChange: (e) => { s.fast.day = +e.target.value; save(); } }, F.ui.DAYS.map((d, i) => h('option', { value: i, selected: s.fast.day === i, text: d })))),
-        h('div', { class: 'field' }, h('span', { class: 'small muted', text: 'Fast length' }), seg([{ v: 16, label: '16 h' }, { v: 24, label: '24 h' }, { v: 36, label: '36 h' }], s.fast.targetH, (v) => { s.fast.targetH = v; save(); })))));
+        h('div', { class: 'field' }, h('span', { class: 'small muted', text: 'Fast length' }), F.fastTargets().length > 1 ? seg(F.fastTargets().map((v) => ({ v, label: v + ' h' })), s.fast.targetH, (v) => { s.fast.targetH = v; save(); }) : h('b', { text: F.store.fastMax() + ' hours' })))));
 
     // Goals
     const g = s.goals;
@@ -296,6 +320,40 @@
     draw();
     return box;
   }
+
+  // ---------- a home base ----------
+  F.baseSheet = (base) => {
+    const P = F.data.prog(), today = F.ui.today();
+    const kit = new Set(base ? base.kit : (S().equipment || P.kits).room || []);
+    const label = h('input', { type: 'text', value: base ? base.label : '', placeholder: 'Second home', maxlength: 40 });
+    const fromIn = h('input', { type: 'date', value: base ? base.from : today });
+    const toIn = h('input', { type: 'date', value: base && base.to ? base.to : F.ui.addDays(today, 30) });
+    const open = h('input', { type: 'checkbox', checked: base ? !base.to : false });
+    const toField = h('label', { class: 'field' }, h('span', { text: 'Last day there' }), toIn);
+    const paint = () => { toField.hidden = open.checked; };
+    open.addEventListener('change', paint);
+    const groups = {};
+    for (const q of P.equipment) (groups[q.group] || (groups[q.group] = [])).push(q);
+    const done = (msg) => { sh.close(); toast(msg, 2600); F.game.afterChange(); F.app.render(); };
+    const sh = sheet(h('div', { class: 'stack' },
+      h('h2', { text: base ? '🏡 Home base' : '🏡 Add a home base' }),
+      h('p', { class: 'small muted', text: 'A longer stay somewhere that isn’t a trip. On those days exercise picks use the equipment ticked here, and the weekly goals stay the same as at home. A trip on the same days still counts as a trip.' }),
+      h('label', { class: 'field' }, h('span', { text: 'Name' }), label),
+      h('div', { class: 'fieldrow' }, h('label', { class: 'field' }, h('span', { text: 'First day there' }), fromIn), toField),
+      h('label', { class: 'toggle' }, open, 'No end date yet'),
+      h('div', { class: 'eyebrow', text: 'Equipment there' }),
+      h('div', null, Object.entries(groups).map(([g, items]) => h('div', { class: 'eqgroup' }, h('h3', { text: g }), h('div', { class: 'chips' }, items.map((q) => F.ui.chip(q.label, kit.has(q.id), (on) => { if (on) kit.add(q.id); else kit.delete(q.id); }, 'small')))))),
+      h('div', { class: 'btngroup' },
+        h('button', { class: 'btn primary', text: 'Save', onClick: () => {
+          const from = fromIn.value, to = open.checked ? null : toIn.value;
+          if (!F.ui.isDate(from) || (to !== null && !F.ui.isDate(to))) { toast('Set the dates.', 2600); return; }
+          if (to && to < from) { toast('The last day has to be on or after the first.', 2600); return; }
+          F.store.setBase({ id: base && base.id, from, to, label: label.value, kit: [...kit] });
+          done('Home base saved');
+        } }),
+        base ? h('button', { class: 'btn danger', text: 'Remove', onClick: () => { F.store.removeBase(base.id); done('Home base removed'); } }) : null)));
+    paint();
+  };
 
   // ---------- sync ----------
   function ago(ts) {
