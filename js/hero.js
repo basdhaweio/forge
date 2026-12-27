@@ -118,7 +118,8 @@
     const levels = {};
     for (const [d, r] of Object.entries(C.days)) if (r.active) levels[d] = r.xp >= 450 ? 4 : r.xp >= 250 ? 3 : r.xp >= 100 ? 2 : 1;
     for (const d of C.streak.frozen) levels[d] = 'fr';
-    wrap.append(h('div', { class: 'section-title' }, h('h2', { text: 'Activity' }), h('span', { class: 'small muted', text: 'last 18 weeks · ❄️ blue = freeze used' })), h('div', { class: 'card' }, F.ui.heatmap(levels, 18)));
+    for (const d of C.streak.sick) levels[d] = 'sk';
+    wrap.append(h('div', { class: 'section-title' }, h('h2', { text: 'Activity' }), h('span', { class: 'small muted', text: 'last 18 weeks · ❄️ blue = freeze used' + (C.streak.sick.size ? ' · purple = sick day' : '') })), h('div', { class: 'card' }, F.ui.heatmap(levels, 18)));
 
     // XP sources
     const src = C.src;

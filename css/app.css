@@ -178,6 +178,7 @@ label.field > span { display: block; font-size: 0.8rem; color: var(--muted); mar
 .callout.amber { background: var(--amber-dim); border-color: color-mix(in srgb, var(--amber) 35%, transparent); }
 .callout.red { background: var(--red-dim); border-color: color-mix(in srgb, var(--red) 35%, transparent); }
 .callout.sky { background: var(--sky-dim); border-color: color-mix(in srgb, var(--sky) 35%, transparent); }
+.callout.purple { background: var(--purple-dim); border-color: color-mix(in srgb, var(--purple) 35%, transparent); }
 .callout.green { background: var(--green-dim); border-color: color-mix(in srgb, var(--green) 35%, transparent); }
 details.acc { border: 1px solid var(--border); border-radius: 12px; background: var(--bg2); }
 details.acc > summary { list-style: none; cursor: pointer; padding: 12px 14px; font-weight: 600; display: flex; align-items: center; justify-content: space-between; }
@@ -225,6 +226,7 @@ details.acc > .acc-body { padding: 0 14px 14px; }
 .locbar { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 12px; }
 .locbar button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; background: var(--bg3); border: 1px solid var(--border); font-size: 0.83rem; color: var(--muted); }
 .locbar button.on { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.locbar button.sick { border-style: dashed; }
 .locbar button.trip.on { background: var(--sky-dim); border-color: var(--sky); color: var(--sky); }
 /* The last seven days; tap one to catch up on it. A past day's page is tinted sky so it never reads as today. */
 .daystrip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
@@ -236,6 +238,7 @@ details.acc > .acc-body { padding: 0 14px 14px; }
 .ds-day.done { border-color: color-mix(in srgb, var(--accent) 38%, transparent); }
 .ds-day.done i { color: var(--accent2); }
 .ds-day.frozen { border-color: color-mix(in srgb, var(--sky) 38%, transparent); }
+.ds-day.sick { border-color: color-mix(in srgb, var(--purple) 45%, transparent); }
 .ds-day.miss { border-style: dashed; border-color: var(--border2); }
 .ds-day.miss b, .ds-day.pre b { color: var(--muted); }
 .ds-day.pre { opacity: 0.45; }
@@ -441,6 +444,7 @@ input.dayjump { width: auto; padding: 5px 9px; font-size: 0.83rem; border-radius
 .heat i.l3 { background: color-mix(in srgb, var(--accent) 80%, var(--bg3)); }
 .heat i.l4 { background: var(--accent2); }
 .heat i.fr { background: color-mix(in srgb, var(--sky) 45%, var(--bg3)); }
+.heat i.sk { background: color-mix(in srgb, var(--purple) 45%, var(--bg3)); }
 .heat i.fut { opacity: 0.25; }
 .heat i.today { outline: 1.5px solid var(--text); outline-offset: 1px; }
 .prtable td:first-child { font-weight: 600; }

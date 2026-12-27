@@ -9,7 +9,7 @@ F.native = (() => {
   // What the widget draws (ForgeWidget.kt). Plain numbers and display strings only: no injuries, food or history.
   function summary() {
     const S = F.store.load(), C = F.game.compute(), today = F.ui.today();
-    const d = C.days[today] || {}, done = d.tasks || new Set(), tasks = F.game.dailyTasksOn(today);
+    const d = C.days[today] || {}, done = d.tasks || new Set(), tasks = F.game.dailyTasksOn(today, done);
     const week = (C.thisWeek ? C.thisWeek.list : []).filter((q) => q.target);
     const water = d.water || 0, waterT = F.game.waterTarget(), unit = F.u.vu();
     return {

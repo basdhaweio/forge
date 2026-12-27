@@ -35,7 +35,7 @@
   }
   // One tap from outside the page (the Android widget's PT button): the same as ticking the quest on Today.
   F.tickTask = (id, date = F.ui.today()) => {
-    const t = F.game.dailyTasksOn(date).find((x) => x.id === id && x.kind === 'session');
+    const t = F.game.tasksFor(date).find((x) => x.id === id && x.kind === 'session');
     if (!t) return;
     const day = F.game.compute().days[date];
     if (day && day.tasks && day.tasks.has(id)) { toast(`${t.label} is already done today`, 2400); return; }
@@ -150,6 +150,44 @@
     paint();
   };
 
+  // Sick days: add a spell after the fact, or change or remove one. Tapping 🤒 Sick on Today starts one with no end.
+  F.sickSheet = ({ spell = null, date } = {}) => {
+    const today = F.ui.today();
+    date = date || today;
+    const startIn = h('input', { type: 'date', max: today, value: spell ? spell.start : date });
+    const endIn = h('input', { type: 'date', max: today, value: spell ? spell.end || today : date });
+    const still = h('input', { type: 'checkbox', checked: spell ? !spell.end : date === today });
+    const endField = h('label', { class: 'field' }, h('span', { text: 'Last sick day' }), endIn);
+    const note = h('div', { class: 'callout small' });
+    const read = () => ({ a: F.ui.isDate(startIn.value) ? startIn.value : null, b: still.checked ? null : F.ui.isDate(endIn.value) ? endIn.value : '' });
+    const problem = ({ a, b }) => (!a || b === '' ? 'Set the dates.' : a > today || (b && b > today) ? 'Sick days can’t be set ahead.'
+      : b && b < a ? 'The last sick day has to be on or after the first.' : '');
+    const paint = () => {
+      endField.hidden = still.checked;
+      const r = read(), bad = problem(r);
+      const n = bad ? 0 : F.ui.daysBetween(r.a, r.b || today) + 1;
+      note.className = 'callout small' + (bad ? ' amber' : ' purple');
+      note.textContent = bad || `${n} sick day${n === 1 ? '' : 's'}${r.b ? '' : ' so far, and it stays on until you tap Feeling better'}. On those days the PT and stretch quests are off, the streak waits, and that week’s goals shrink with the days off.`;
+    };
+    for (const el of [startIn, endIn, still]) { el.addEventListener('input', paint); el.addEventListener('change', paint); }
+    const done = (msg) => { sh.close(); toast(msg, 2600); F.game.afterChange(); F.app.render(); };
+    const sh = sheet(h('div', { class: 'stack' },
+      h('h2', { text: spell ? '🤒 Sick days' : '🤒 When were you sick?' }),
+      h('p', { class: 'small muted', text: spell ? 'Change when this started or ended, or remove it.' : 'Set the days you were ill. Anything you logged on them still counts.' }),
+      h('div', { class: 'fieldrow' }, h('label', { class: 'field' }, h('span', { text: 'First sick day' }), startIn), endField),
+      h('label', { class: 'toggle' }, still, 'Still sick'),
+      note,
+      h('div', { class: 'btngroup' },
+        h('button', { class: 'btn primary', text: 'Save', onClick: () => {
+          const r = read(), bad = problem(r);
+          if (bad) { toast(bad, 2600); return; }
+          F.store.setSick(spell, r.a, r.b);
+          done('Sick days set: ' + tripText({ start: r.a, end: r.b }));
+        } }),
+        spell ? h('button', { class: 'btn danger', text: 'Wasn’t sick — remove', onClick: () => { F.store.removeSick(spell); done('Sick days removed'); } }) : null)));
+    paint();
+  };
+
   // The + button. It logs for the day on screen, and can be pointed at yesterday or any earlier day.
   F.quickMenu = () => {
     const S = F.store.load(), today = F.ui.today(), yest = F.ui.addDays(today, -1);
@@ -191,11 +229,11 @@
     const empty = [];
     for (let i = 6; i >= 0; i--) {
       const d = F.ui.addDays(end, -i), rec = C.days[d];
-      const state = rec && rec.active ? 'done' : C.streak.frozen.has(d) ? 'frozen' : d === today ? 'open' : d < C.firstDay ? 'pre' : 'miss';
+      const state = rec && rec.active ? 'done' : F.game.sickDay(d) ? 'sick' : C.streak.frozen.has(d) ? 'frozen' : d === today ? 'open' : d < C.firstDay ? 'pre' : 'miss';
       if (state === 'miss' || state === 'frozen') empty.push(d);
       const xp = rec ? Math.round(rec.xp) : 0;
-      const mark = state === 'frozen' ? '❄️' : xp ? '+' + F.ui.compact(xp) : state === 'pre' ? '' : '○';
-      const says = { done: `${num(xp)} XP`, frozen: 'covered by a streak freeze', open: 'no activity logged yet', pre: 'before you started', miss: 'no activity logged' }[state];
+      const mark = state === 'sick' ? '🤒' : state === 'frozen' ? '❄️' : xp ? '+' + F.ui.compact(xp) : state === 'pre' ? '' : '○';
+      const says = { done: `${num(xp)} XP`, frozen: 'covered by a streak freeze', sick: 'sick day, streak paused', open: 'no activity logged yet', pre: 'before you started', miss: 'no activity logged' }[state];
       const away = F.store.isTravel(d);   // a small plane marks the days travel mode covers
       strip.append(h('a', { class: `ds-day ${state}${d === date ? ' sel' : ''}${d === today ? ' today' : ''}${away ? ' trip' : ''}`, href: d === today ? '#/' : '#/day/' + d,
         'aria-label': `${F.ui.fmtDate(d, LONG)}: ${says}${away ? ', travel day' : ''}`, 'aria-current': d === date ? 'date' : null },
@@ -274,6 +312,24 @@
         ? h('button', { onClick: () => F.tripSheet({ trip, date }) }, '✈️ Away ' + tripText(trip), icon('edit', 13))
         : h('button', { onClick: () => setLoc(() => { F.store.endTrip(D()); toast('Welcome home.'); }) }, '🏠 Back home'));
     }
+    // Sick: one tap on Today starts a spell that lasts until Feeling better; a past day opens the dates.
+    const spell = F.store.sickOn(date);
+    if (!spell) locbar.append(past
+      ? h('button', { class: 'sick', onClick: () => F.sickSheet({ date }) }, '🤒 Was sick')
+      : h('button', { class: 'sick', onClick: () => {
+        F.store.startSick(D());
+        toast('Sick day on — rest. Nothing is owed until you tap Feeling better.', 4500, { label: 'Started earlier?', run: () => F.sickSheet({ spell: F.store.sickOn(F.ui.today()) }) });
+        F.game.afterChange(); F.app.render();
+      } }, '🤒 Sick'));
+    const sickDays = spell ? F.ui.daysBetween(spell.start, spell.end || today) + 1 : 0;
+    const sickCard = !spell ? null : h('div', { class: 'callout purple' },
+      h('b', { text: past ? `🤒 Sick day · ${tripText(spell)}` : `🤒 Sick ${tripText(spell)}${sickDays > 1 ? ` · day ${F.ui.daysBetween(spell.start, today) + 1}` : ''}` }),
+      h('div', { class: 'small mt-s', text: past
+        ? 'The PT and stretch quests were off, the streak waited, and that week’s goals shrank with the days off. Anything logged here still counts.'
+        : 'Rest comes first. The PT and stretch quests are off, the streak waits without spending a freeze, this week’s goals shrink with each day off, and the weekly and fasting reminders stay quiet. Water still counts.' }),
+      h('div', { class: 'btngroup mt-s' },
+        past ? null : h('button', { class: 'btn sm primary', text: 'Feeling better', onClick: () => { F.store.endSick(D()); toast('Welcome back. Ease in — one easy thing counts.', 3200); F.game.afterChange(); F.app.render(); } }),
+        h('button', { class: 'btn sm ghost', text: 'Change dates', onClick: () => F.sickSheet({ spell: F.store.sickOn(date) || spell, date }) })));
     // Gym day: exercise picks use the gym's kit, and the next gym session (A or B) is a tap away until one is logged —
     // or the recovery session, if the knees or back flared.
     const gymHint = () => {
@@ -288,6 +344,7 @@
       dateIn.addEventListener('change', () => { const d = F.ui.dayArg(dateIn.value); location.hash = d === today ? '#/' : '#/day/' + d; });
       const status = rec && rec.active
         ? h('div', { class: 'small green mt-s', text: `Logged so far: ${F.ui.dur(rec.min)} · +${num(rec.xp)} XP` })
+        : spell ? null
         : C.streak.frozen.has(date)
           ? h('div', { class: 'small mt-s', text: '❄️ A streak freeze covered this day. Log what you did and the freeze comes back.' })
           : h('div', { class: 'small muted mt-s', text: 'No activity logged for this day yet. A session, PT or a walk here counts toward your streak and that week’s quests.' });
@@ -309,7 +366,7 @@
       const greet = (hr < 5 ? 'Late night' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening') + (S.profile.name ? ', ' + S.profile.name : '');
       wrap.append(h('div', { class: 'hero' },
         h('div', { class: 'greet', text: greet + ' · ' + F.ui.fmtDate(date, LONG) }),
-        h('h1', { text: C.streak.current >= 2 ? `Day ${C.streak.current} of the streak` : C.streak.activeToday ? 'On the board today' : 'Let’s get a rep in' }),
+        h('h1', { text: C.streak.current >= 2 ? `Day ${C.streak.current} of the streak` : C.streak.activeToday ? 'On the board today' : spell ? 'Rest up' : 'Let’s get a rep in' }),
         h('div', { class: 'row small muted' }, h('span', { text: `Level ${C.level.level} ${C.level.title}` }), h('span', { text: '·' }), h('span', { text: `${num(C.level.need - C.level.into)} XP to level ${C.level.level + 1}` }),
           C.streak.freezes ? h('span', { title: 'Streak freezes banked — a missed day spends one instead of breaking the streak', text: '· ' + '❄️'.repeat(C.streak.freezes) }) : null),
         h('div', { class: 'mt-s' }, h('div', { class: 'xpbar', style: { height: '8px' } }, h('i', { style: { width: C.level.pct * 100 + '%' } }))),
@@ -319,6 +376,8 @@
           : todayLoc === 'gym' ? gymHint() : baseLine,
         planLine));
     }
+
+    if (sickCard) wrap.append(sickCard);
 
     // ----- a plan update that's waiting, and any fixed appointment that day -----
     const planCard = past ? null : F.plan.card();
@@ -412,6 +471,7 @@
             h('button', { class: 'btn xs ghost', text: 'Not yet', onClick: () => { F.game.snoozeRamp(offer.id); F.app.render(); } }))) : null,
         grid,
         h('div', { class: 'small muted mt-s', text: 'Tap a goal to log one thing of that kind — a single exercise counts.' }),
+        wk.sickDays ? h('div', { class: 'small muted mt-s', text: `🤒 ${wk.sickDays} sick day${wk.sickDays > 1 ? 's' : ''} ${thisWeek ? 'this' : 'that'} week — targets scaled, and a goal missed ${thisWeek ? 'this' : 'that'} week doesn’t count against you.` }) : null,
         wk.travelDays ? h('div', { class: 'small muted mt-s', text: `${wk.travelDays} travel day${wk.travelDays > 1 ? 's' : ''} ${thisWeek ? 'this' : 'that'} week — targets scaled.` }) : null));
     }
 
@@ -432,9 +492,9 @@
 
     // ----- daily quests -----
     // On a fast day the protein and food-log quests are off.
-    const fastToday = F.game.fastDay(date), tasks = F.game.dailyTasksOn(date);
     const dayRec = C.days[date] || {};
     const tdone = dayRec.tasks || new Set();
+    const fastToday = F.game.fastDay(date), tasks = F.game.dailyTasksOn(date, tdone);
     const ql = h('div', { class: 'card tight quests' });
     const protein = dayRec.protein || 0, pT = F.game.proteinTarget(), walked = dayRec.walkMin || 0, walkT = S.settings.walkMin || 30;
     const water = dayRec.water || 0, waterT = F.game.waterTarget(), cup = F.waterCup();
@@ -488,6 +548,7 @@
     }
     const nDone = tasks.filter((t) => tdone.has(t.id)).length;
     wrap.append(h('div', null, h('div', { class: 'section-title' }, h('h2', { text: 'Daily quests' }), h('span', { class: 'small muted', text: `${nDone} / ${tasks.length}` })), fpt, ql,
+      spell ? h('div', { class: 'small muted mt-s', text: `🤒 Sick day: the PT and stretch quests are off ${past ? 'for this day' : 'today'}. Water still counts.` }) : null,
       fastToday ? h('div', { class: 'small muted mt-s', text: `⏳ Fast day: Hit protein and Log food are off ${past ? 'for this day' : 'today'}. Water still counts.` }) : null));
 
     // ----- fuel snapshot -----

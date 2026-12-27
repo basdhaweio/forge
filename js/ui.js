@@ -242,13 +242,13 @@ F.ui = (() => {
     svg.append(s('text', { x: pl, y: hh - 6, text: lab(x0) }), s('text', { x: w - pr, y: hh - 6, 'text-anchor': 'end', text: lab(x1) }));
     return svg;
   }
-  // levels: {date: 0..4 | 'fr'}; renders `weeks` columns ending with the current week
+  // levels: {date: 0..4 | 'fr' | 'sk'}; renders `weeks` columns ending with the current week
   function heatmap(levels, weeks = 18) {
     const t = today(), start = addDays(weekStart(t), -7 * (weeks - 1));
     const g = h('div', { class: 'heat' });
     for (let i = 0; i < weeks * 7; i++) {
       const d = addDays(start, i), lv = levels[d];
-      g.append(h('i', { class: (lv === 'fr' ? 'fr' : lv ? 'l' + lv : '') + (d > t ? ' fut' : '') + (d === t ? ' today' : ''), title: fmtDate(d) }));
+      g.append(h('i', { class: (lv === 'fr' || lv === 'sk' ? lv : lv ? 'l' + lv : '') + (d > t ? ' fut' : '') + (d === t ? ' today' : ''), title: fmtDate(d) }));
     }
     return g;
   }

@@ -366,6 +366,7 @@
       h('li', { text: 'Progression: reps to the top of the range, then +5 lb (upper) / +10 lb (lower). Holds: best + 5 s.' }),
       h('li', { text: 'Barbell lifts unlock in phases only after the user confirms PT/doctor clearance.' }),
       h('li', { text: 'Daily check-in: a “flared” knee or back filters out anything not marked fine for that joint for the day, and offers a recovery session instead.' }),
+      h('li', { text: 'Sick days: tap 🤒 Sick on Today. Until you tap Feeling better, the PT and stretch quests are off, the streak waits without spending a freeze, the week’s goals shrink with the days off, and the weekly and fasting reminders stay quiet.' }),
       P.safety.pain.map((x) => h('li', { text: `Pain ${x.level}: ${x.text}` }))));
     return wrap;
   };

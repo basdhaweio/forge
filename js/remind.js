@@ -36,9 +36,13 @@ F.remind = (() => {
     const fixed = F.plan.fixed(), fmax = F.store.fastMax();
     const weekOf = (d) => { const ws = F.ui.weekStart(d); return C.weeks[ws] || F.game.weekQuotas(ws, C.days, S); };
     const met = (W, id) => { const q = W.list.find((x) => x.id === id); return !q || !q.target || q.met; };
+    // Sick: no weekly or fasting nudges on a sick day. A spell with no end yet keeps the coming week quiet too, and
+    // no longer, so the nudges come back by themselves if Feeling better is never tapped.
+    const open = F.store.sickOn(today), stillSick = !!open && !open.end;
+    const sick = (d, i) => !!F.store.sickOn(d) || (stillSick && i < 7);
     for (let i = 0; i < DAYS; i++) {
       const d = F.ui.addDays(today, i), dow = F.ui.dow(d), W = weekOf(d), ws = F.ui.weekStart(d);
-      if (typeOn('week') && (dow === 3 || dow === 6)) {
+      if (typeOn('week') && (dow === 3 || dow === 6) && !sick(d, i)) {
         // Wednesday: only if nothing is logged that week. Saturday: only if PT, strength or the walk is still open.
         const logged = Array.from({ length: 7 }, (_, k) => F.ui.addDays(ws, k)).some((x) => C.days[x] && C.days[x].active);
         const open = ['pt', 'lift', 'walk'].filter((id) => !met(W, id));
@@ -47,7 +51,7 @@ F.remind = (() => {
       if (typeOn('fastEve') && F.ui.dow(F.ui.addDays(d, 1)) === S.settings.fast.day) {
         const next = F.ui.addDays(d, 1), fq = W.list.find((x) => x.id === 'fast');
         const early = fixed.some((f) => f.date === next && new Date(f.at).getHours() < 12) || S.trips.some((t) => t.start === next);
-        if (fq && fq.target && !fq.met && !S.activeFast && !F.store.isTravel(d) && !F.store.isTravel(next) && !early)
+        if (fq && fq.target && !fq.met && !S.activeFast && !F.store.isTravel(d) && !F.store.isTravel(next) && !early && !sick(d, i) && !sick(next, i + 1))
           add({ id: 'fastEve-' + d, type: 'fastEve', local: wall(d, 18), title: 'Fast tonight?', text: `Start the timer after dinner — ${fmax} hours takes you to about lunch.`, route: '#/do/fast', jetlag: true, hide: true });
       }
       if (typeOn('trip') && S.trips.some((t) => t.start === F.ui.addDays(d, 1)) && !F.store.isTravel(d))

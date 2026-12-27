@@ -142,13 +142,17 @@ F.game = (() => {
     return ms >= 12 * 3.6e6;
   }
   // A retired quest ("until") still counts for the days it was on, so history and XP don't change.
-  const dailyTasksOn = (date) => { const fast = fastDay(date); return F.data.prog().dailyTasks.filter((t) => !(t.until && date > t.until) && !(fast && t.fastOff)); };
+  const tasksFor = (date) => { const fast = fastDay(date); return F.data.prog().dailyTasks.filter((t) => !(t.until && date > t.until) && !(fast && t.fastOff)); };
+  // A sick day (store.sickOn): the exercise quests (PT, stretch) are off, the streak waits and the week's goals
+  // shrink with the days off. One that was done anyway still shows and still earns (pass the day's done set).
+  const sickDay = (date) => !!F.store.sickOn(date);
+  const dailyTasksOn = (date, done) => { const sick = sickDay(date); return tasksFor(date).filter((t) => !(sick && t.kind === 'session' && !(done && done.has(t.id)))); };
 
   // ---------- daily tasks ----------
   function tasksDoneFor(date, d, S, proteinT, walkT, waterT) {
     const out = new Set();
     const cover = S.settings.formalPtCovers || {};
-    for (const t of dailyTasksOn(date)) {
+    for (const t of tasksFor(date)) {
       if (t.kind === 'checkin') { if (S.days[date] && S.days[date].checkin) out.add(t.id); }
       else if (!d) continue;
       else if (t.kind === 'session') { if (t.tags.some((g) => d.tags.has(g)) || (t.cats || []).some((c) => d.cats.has(c)) || (cover[t.id] && d.tags.has('formalpt'))) out.add(t.id); }
@@ -177,6 +181,7 @@ F.game = (() => {
     const end = dates[6];
     const travelDays = dates.filter((d) => F.store.isTravel(d)).length;
     const fastDays = dates.filter((d) => fastDay(d)).length;
+    const sickDays = dates.filter((d) => sickDay(d)).length, wellFrac = (7 - sickDays) / 7;
     const homeFrac = (7 - travelDays) / 7;
     const sess = S.sessions.filter((x) => x.date >= ws && x.date <= end);
     const proteinT = proteinTarget(), budget = treatBudget();
@@ -186,6 +191,7 @@ F.game = (() => {
       const o = quotaAt(S, q.id, ws);
       const home = o.home ?? q.home, trav = o.travel ?? q.travel;
       let target = Math.round(home * homeFrac + trav * (1 - homeFrac));
+      if (q.kind !== 'sugar') target = Math.round(target * wellFrac);                  // sick days take their share of the week off
       if (q.kind === 'protein') target = Math.min(target, Math.max(0, 7 - fastDays));   // fast days can't be protein days
       let done = 0, extra = null;
       const tagged = (tag) => sess.filter((x) => (x.tags || []).includes(tag));
@@ -210,16 +216,18 @@ F.game = (() => {
       list.push({ id: q.id, label: q.label, icon: q.icon, kind: q.kind, target, done, met: target > 0 && done >= target, extra, stat: QSTAT[q.id] });
     }
     const act = list.filter((q) => q.target > 0);
-    return { ws, end, list, travelDays, fastDays, perfect: act.length > 0 && act.every((q) => q.met), realSessions: sess.filter((x) => !x.auto).length, closed: end < today };
+    return { ws, end, list, travelDays, fastDays, sickDays, perfect: act.length > 0 && act.every((q) => q.met), realSessions: sess.filter((x) => !x.auto).length, closed: end < today };
   }
 
   // ---------- ramping a goal up ----------
   // A goal met three weeks running earns an offer to go up by one. A week whose target was zero (a trip took the goal
   // off that week) is skipped rather than breaking the run, so travel doesn't restart the count. The fast goal is never
   // offered: it stays at one a week. Only weeks since the goals were reset (or that goal was last raised) count, and "Not yet" holds the offer back three weeks. One offer a week at most: after a raise or
-  // a "Not yet", any other goal waits for next week.
+  // a "Not yet", any other goal waits for next week. A week with sick days that missed a goal is skipped the same way,
+  // and nothing is offered on a sick day.
   function rampOffer() {
     const S = F.store.load(), C = compute(), today = F.ui.today(), thisWS = F.ui.weekStart(today);
+    if (sickDay(today)) return null;
     const snooze = S.settings.rampSnooze || {}, from = S.settings.rampFrom || {};
     if (Object.values(from).some((d) => d > thisWS) || Object.values(snooze).some((d) => d >= thisWS)) return null;
     for (const q of F.data.prog().quotas) {
@@ -235,7 +243,7 @@ F.game = (() => {
         const W = C.weeks[ws], x = W && W.list.find((y) => y.id === q.id);
         if (!x) break;
         if (!x.target) continue;          // a zero-target week neither counts nor breaks the run
-        if (!x.met) break;
+        if (!x.met) { if (W.sickDays) continue; break; }   // ill that week: it doesn't count against the run
         run++;
       }
       if (run >= 3) return { id: q.id, label: q.label, icon: q.icon, target: quotaAt(S, q.id, thisWS).home ?? q.home };
@@ -357,9 +365,9 @@ F.game = (() => {
     }
 
     // Streak: any logged session (PT counts) makes a day active. Every 7 active days banks a freeze (max 2);
-    // a missed day spends one instead of breaking the streak.
+    // a missed day spends one instead of breaking the streak. A sick day does neither: the streak waits.
     const activeDates = Object.keys(days).filter((d) => days[d].active && d <= today).sort();
-    const streak = { current: 0, best: 0, freezes: 0, comebacks: 0, frozen: new Set(), activeToday: !!(days[today] && days[today].active) };
+    const streak = { current: 0, best: 0, freezes: 0, comebacks: 0, frozen: new Set(), sick: new Set(), activeToday: !!(days[today] && days[today].active) };
     if (activeDates.length) {
       let cur = 0, earn = 0, gap = 0, fr = 0;
       for (let d = activeDates[0]; d <= today; d = F.ui.addDays(d, 1)) {
@@ -367,7 +375,8 @@ F.game = (() => {
           if (gap >= 4) streak.comebacks++;
           gap = 0; cur++; earn++;
           if (earn >= 7) { earn = 0; if (fr < 2) fr++; }
-        } else if (d !== today) {
+        } else if (sickDay(d)) streak.sick.add(d);
+        else if (d !== today) {
           gap++;
           if (fr > 0 && cur > 0) { fr--; streak.frozen.add(d); } else { cur = 0; earn = 0; }
         }
@@ -540,5 +549,5 @@ F.game = (() => {
   }
 
   return { compute, afterChange, rampOffer, raiseGoal, snoozeRamp, quotaAt, setQuota, sessionXP, detectPRs, prText, weekQuotas, metricText, levelInfo, statInfo, titleFor,
-    fastDay, dailyTasksOn, weightLb, kcal, age, hrMax, proteinTarget, treatBudget, waterTarget, waterAuto, waterMet, tpOf, bmr, suggestKcal, e1rm, fastXP, COOKIE_KCAL, QSTAT };
+    fastDay, sickDay, tasksFor, dailyTasksOn, weightLb, kcal, age, hrMax, proteinTarget, treatBudget, waterTarget, waterAuto, waterMet, tpOf, bmr, suggestKcal, e1rm, fastXP, COOKIE_KCAL, QSTAT };
 })();

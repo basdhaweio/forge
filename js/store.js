@@ -29,6 +29,7 @@ F.store = (() => {
       quests: {},
       formalPtCovers: { holds: false, mobility: false },   // what a formal PT day also counts for
       bases: [],                // other home bases: [{id, from, to|null, label, kit:[equipment ids]}]
+      sick: [],                 // sick spells: [{start, end|null}] — end null = still sick
     },
     trips: [],                  // [{start, end|null, kit?}] — past, current and planned
     days: {},                   // date -> {checkin:{knee,back,energy,ts}}
@@ -183,6 +184,36 @@ F.store = (() => {
   // The next trip that hasn't started yet.
   function nextTrip(date = F.ui.today()) { return load().trips.find((t) => t.start > date) || null; }
 
+  // ---- sick days ----
+  // settings.sick: [{start, end|null}], sorted, never overlapping or back to back. end null = still sick: that spell
+  // covers every day up to today and no further, so tomorrow isn't counted as a sick day until it comes.
+  const sickList = () => load().settings.sick || (data.settings.sick = []);
+  const sickCovers = (x, date) => x.start <= date && (x.end ? x.end >= date : date <= F.ui.today());
+  function sickOn(date) { return (load().settings.sick || []).find((x) => sickCovers(x, date)) || null; }
+  function tidySick() {
+    const out = [];
+    for (const x of sickList().filter((y) => y && y.start && (!y.end || y.end >= y.start)).sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0))) {
+      const last = out[out.length - 1];
+      if (last && (!last.end || F.ui.addDays(last.end, 1) >= x.start)) { if (last.end && (!x.end || x.end > last.end)) last.end = x.end || null; }
+      else out.push({ start: x.start, end: x.end || null });
+    }
+    data.settings.sick = out;
+  }
+  function startSick(date) { if (!sickOn(date)) { sickList().push({ start: date, end: null }); tidySick(); save(); } }
+  // Better from this day on: the spell covering it ends the day before, or goes if it began that day.
+  function endSick(date) {
+    data.settings.sick = sickList().filter((x) => !(x.start === date && sickCovers(x, date)));
+    for (const x of data.settings.sick) if (x.start < date && sickCovers(x, date)) x.end = F.ui.addDays(date, -1);
+    save();
+  }
+  // Add a spell after the fact, or change the dates of one (pass the spell being edited). Spells that meet are merged.
+  function setSick(old, start, end) {
+    data.settings.sick = sickList().filter((x) => !(old && sameTrip(x, old)));
+    data.settings.sick.push({ start, end: end || null });
+    tidySick(); save();
+  }
+  function removeSick(old) { data.settings.sick = sickList().filter((x) => !sameTrip(x, old)); save(); }
+
   // ---- home bases ----
   // A second home (settings.bases): a stay with its own equipment list that keeps the full home goals, where a trip
   // would shrink them. On its days "home" means that kit. A trip on the same day wins.
@@ -301,7 +332,7 @@ F.store = (() => {
   return { load, save, saveNow, rev: () => rev, onChange, addSession, updateSession, removeSession, sessionsOn,
     day, checkin, setCheckin, foodOn, addFood, removeFood, addCustomFood, updateCustomFood, removeCustomFood, waterOn, addWater, removeWater,
     startFast, endFast, cancelFast, removeFast, setFastStart, addFast, fastMax, addMeasurement, updateMeasurement, removeMeasurement,
-    isTravel, tripOn, nextTrip, startTrip, endTrip, setTrip, removeTrip, baseOn, setBase, removeBase, location, setLocation, merge, snapshot, digest, exportJSON, importJSON, reset };
+    isTravel, tripOn, nextTrip, startTrip, endTrip, setTrip, removeTrip, sickOn, startSick, endSick, setSick, removeSick, baseOn, setBase, removeBase, location, setLocation, merge, snapshot, digest, exportJSON, importJSON, reset };
 })();
 
 /* Units: everything is stored in lb / in / mi / fl oz; converted only for display and input. */
