@@ -135,7 +135,12 @@ F.app = (() => {
     const devHost = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && !/[?&]sw\b/.test(location.search);
     if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !devHost) {
       const hadController = !!navigator.serviceWorker.controller;
-      navigator.serviceWorker.register('./sw.js').then((reg) => reg.update().catch(() => {})).catch((e) => console.warn('sw', e));
+      // Look for a new version on open and every time Forge comes back to the front: the Android app stays alive in
+      // the background for days, so a check on open alone can leave it on an old version.
+      let swReg = null, swAt = 0;
+      const swCheck = () => { if (swReg && Date.now() - swAt > 60000) { swAt = Date.now(); swReg.update().catch(() => {}); } };
+      navigator.serviceWorker.register('./sw.js').then((reg) => { swReg = reg; swCheck(); }).catch((e) => console.warn('sw', e));
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) swCheck(); });
       let reloaded = false;
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (reloaded || !hadController) return;

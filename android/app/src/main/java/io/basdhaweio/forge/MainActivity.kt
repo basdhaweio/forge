@@ -121,7 +121,9 @@ class MainActivity : ComponentActivity() {
         }
 
         // Target SDK 35 draws edge to edge: pad for the status bar, cutout and navigation bar so the page's own
-        // top bar and bottom menu sit clear of them. The padding shows the page's background colour.
+        // top bar and bottom menu sit clear of them. The padding shows the page's background colour. The insets are
+        // consumed here: passed on, a newer WebView also reports them to the page as safe-area insets, and the page
+        // pads its top bar and bottom menu a second time.
         root = FrameLayout(this).apply {
             addView(webView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         }
@@ -131,7 +133,7 @@ class MainActivity : ComponentActivity() {
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime()
             )
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            insets
+            WindowInsetsCompat.CONSUMED
         }
         applyBars(systemDark())
 
