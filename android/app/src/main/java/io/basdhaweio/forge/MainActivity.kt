@@ -68,7 +68,8 @@ class MainActivity : ComponentActivity() {
         tellNotify(ok)
     }
 
-    // Settings → Sleep & workouts → Connect: Health Connect's own screen asks for sleep and exercise, read only.
+    // Settings → Sleep & workouts → Connect (or Allow, for kinds added since): Health Connect's own screen asks for
+    // whichever of sleep, exercise, heart rate variability and steps isn't allowed yet, read only.
     // Whatever is answered, the page hears the result (js/health.js got()).
     private var healthDays = 14
     private val askHealth = registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { _ ->
