@@ -42,16 +42,22 @@ of Android cloud backups, so sync or a backup file is the way to keep a copy.
     reminders are switched on in Settings.
 - `forge://<route>` opens the app on that page route (for example `forge://do/ptpick`); a `canto://` link in the page opens the Canto app, or its site if the app isn't installed.
 - File inputs (Import / Restore) open Android's file picker.
-- Opens on an action URL from the widget or a shortcut — `#/do/water`, `#/do/pt`, `#/do/fast`, `#/do/log` — and the
+- Opens on an action URL from the widget or a shortcut — `#/do/water`, `#/do/pt`, `#/do/fast`, `#/do/log`, `#/do/task/<id>`, `#/do/goal/<id>` — and the
   page does the logging (js/native.js `act`). If the app is already open, only the hash moves.
 
 ## The widget (`ForgeWidget`)
 
-Drawn from the last summary the page sent, so it needs no network. It shows three things: the streak (and level),
-this week's goals as "2 of 4 goals this week" with a bar, and water — or, while a fast is running, the fast as a live
-clock in water's place. A summary from yesterday shows as a fresh day; the system's 30-minute refresh takes care of
-midnight. Buttons: water (your usual size), PT done, log. Nothing is written from the widget itself — every tap opens
-the app.
+Drawn from the last summary the page sent, so it needs no network. A header — the streak, "5 of 8 today", Log —
+over one tile per daily quest (the summary's `tasks`, so a sick day's exercise quests are already off) and, below, a
+slimmer tile per weekly goal showing "1/2" (`goals`; they start again from 0 once `weekEnd` has passed). A done tile
+is orange with a tick; water shows its count and a thin fill line. While a fast is running its live clock
+sits in the header and opens Fuel. A summary from yesterday shows as a fresh day; the system's 30-minute refresh takes
+care of midnight.
+
+A tile opens the app on `#/do/task/<id>` and the page does the quest (js/native.js `task`): PT, holds and stretch are
+ticked, water gets the usual cup, check-in lands on Today. A goal tile opens `#/do/goal/<id>`, which does what
+tapping that goal on Today does (`F.goalAct`). A done tile just opens Today, except water. Nothing is written from the widget itself, and nothing from Health Connect is
+shown on it.
 
 ## Building locally
 

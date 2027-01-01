@@ -455,6 +455,8 @@
       else if (q.kind === 'fast') { if (S.activeFast) location.hash = '#/fuel'; else F.fastSheet(); }
       else location.hash = fuelHref;
     };
+    // #/do/goal/<id>: a weekly-goal tile on the Android widget does what tapping the goal here does.
+    F.goalAct = (id) => { const q = wk && wk.list.find((x) => x.id === id && x.target); if (q) goalAct(q); };
     if (wk) {
       const grid = h('div', { class: 'wq' });
       for (const q of wk.list) {

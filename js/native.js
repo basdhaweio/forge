@@ -22,6 +22,23 @@ F.native = (() => {
       protein: { g: Math.round(d.protein || 0), target: F.game.proteinTarget(), off: F.game.fastDay(today) },
       water: { text: `${F.u.volN(water)} / ${F.u.volN(waterT)} ${unit}`, empty: `0 / ${F.u.volN(waterT)} ${unit}`, pct: waterT ? Math.min(1, water / waterT) : 0, cup: '+' + F.u.vol(F.waterCup()) },
       fast: S.activeFast ? { start: S.activeFast.start, targetH: S.activeFast.targetH } : null,
+      // One tile per daily quest (today's list, so a sick day's are already off). "text" replaces the label on the
+      // two that count up; "empty" is what to show once the day has turned and nothing is logged yet.
+      tasks: tasks.slice(0, 8).map((t) => {
+        const o = { id: t.id, kind: t.kind, icon: t.icon, label: t.label, done: done.has(t.id) };
+        if (t.kind === 'water') Object.assign(o, { text: `${F.u.volN(water)} / ${F.u.volN(waterT)} ${unit}`, empty: `0 / ${F.u.volN(waterT)} ${unit}`, pct: waterT ? Math.min(1, water / waterT) : 0 });
+        if (t.kind === 'protein') { const pT = F.game.proteinTarget(), g = Math.round(d.protein || 0); Object.assign(o, { text: `${g} / ${pT} g`, empty: `0 / ${pT} g`, pct: pT ? Math.min(1, g / pT) : 0 }); }
+        return o;
+      }),
+      // ...and one per weekly goal: "1/2", and "0/2" once the week has turned (after weekEnd). The treat budget
+      // counts down rather than up, so it is never "met" here.
+      weekEnd: F.ui.addDays(F.ui.weekStart(today), 6),
+      goals: week.slice(0, 8).map((q) => {
+        const sugar = q.kind === 'sugar', budget = F.game.treatBudget();
+        return { id: q.id, icon: q.icon, label: q.label, met: !sugar && !!q.met,
+          text: sugar ? `${F.ui.num(q.extra ? q.extra.used : 0, 1)}/${F.ui.num(budget, 1)}` : `${F.ui.num(q.done)}/${q.target}`,
+          empty: sugar ? `0/${F.ui.num(budget, 1)}` : `0/${q.target}` };
+      }),
     };
   }
 
@@ -60,7 +77,20 @@ F.native = (() => {
       else if (what === 'ptpick') F.pickPT(today);                  // forge://do/ptpick: straight to the PT exercise picker
       else if (what === 'fast') { if (F.store.load().activeFast) location.hash = '#/fuel'; else F.fastSheet(); }
       else if (what === 'log') F.quickMenu();
+      else if (what === 'task') task(arg, today);
+      else if (what === 'goal') { if (F.goalAct) F.goalAct(arg); }
     }, 80);
+  }
+
+  // #/do/task/<id>: a tile on the widget. The quests you tick are ticked, water gets your usual cup, a walk asks how
+  // long, protein and food open Fuel, and the check-in is on Today already.
+  function task(id, today) {
+    const t = F.game.tasksFor(today).find((x) => x.id === id);
+    if (!t) return;
+    if (t.kind === 'session') F.tickTask(t.id, today);
+    else if (t.kind === 'water') F.logWater(today, F.waterCup(), () => F.app.render());
+    else if (t.kind === 'walk') F.quickLog('walk', { date: today });
+    else if (t.kind === 'protein' || t.kind === 'food') location.hash = '#/fuel';
   }
 
   return { on, summary, push, saveFile, theme, act };

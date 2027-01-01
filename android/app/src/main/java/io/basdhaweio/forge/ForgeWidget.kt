@@ -15,10 +15,11 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-// Home-screen widget. The page sends a summary after every change (MainActivity.Bridge.widget), so the widget is drawn
-// from what's stored here — no network. The system also asks for a redraw every 30 minutes, which turns yesterday's
-// numbers into a fresh day after midnight; a running fast's clock is a Chronometer, so it keeps counting on its own.
-// Nothing here writes Forge's data: every button opens the app on an action URL and the page does the logging.
+// Home-screen widget: the streak, the day's count, one tile per daily quest and one per weekly goal. The page sends a summary after every
+// change (MainActivity.Bridge.widget), so the widget is drawn from what's stored here — no network. The system also
+// asks for a redraw every 30 minutes, which turns yesterday's ticks into a fresh day after midnight; a running fast's
+// clock is a Chronometer, so it keeps counting on its own. Nothing here writes Forge's data: every tile opens the app
+// on an action URL (#/do/task/<id>, #/do/goal/<id>) and the page does the logging.
 class ForgeWidget : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
@@ -40,61 +41,91 @@ class ForgeWidget : AppWidgetProvider() {
         private fun build(ctx: Context, s: JSONObject?): RemoteViews {
             val v = RemoteViews(ctx.packageName, R.layout.widget_forge)
             v.setOnClickPendingIntent(R.id.summary, open(ctx, 1, "#/"))
-            v.setOnClickPendingIntent(R.id.btn_water, open(ctx, 2, "#/do/water"))
-            v.setOnClickPendingIntent(R.id.btn_pt, open(ctx, 3, "#/do/pt"))
+            v.setOnClickPendingIntent(R.id.hint, open(ctx, 1, "#/"))
             v.setOnClickPendingIntent(R.id.btn_log, open(ctx, 5, "#/do/log"))
             v.setOnClickPendingIntent(R.id.fast_row, open(ctx, 4, "#/fuel"))
+            v.removeAllViews(R.id.row1)
+            v.removeAllViews(R.id.row2)
 
-            if (s == null) {
-                v.setTextViewText(R.id.goals, "Open Forge once and this fills in")
-                v.setProgressBar(R.id.goals_bar, 1, 0, false)
+            // No summary yet, or one from a page that predates the tiles: the hint stands in until Forge is opened.
+            val tasks = s?.optJSONArray("tasks")
+            if (s == null || tasks == null || tasks.length() == 0) {
+                if (s != null) v.setTextViewText(R.id.streak, "🔥 " + s.optInt("streak"))
+                v.setTextViewText(R.id.count, "")
+                v.setViewVisibility(R.id.hint, View.VISIBLE)
+                v.setViewVisibility(R.id.row1, View.GONE)
+                v.setViewVisibility(R.id.row2, View.GONE)
                 v.setViewVisibility(R.id.fast_row, View.GONE)
                 return v
             }
 
             val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-            val fresh = s.optString("date") == today   // a summary from yesterday shows a fresh day
+            val fresh = s.optString("date") == today   // a summary from yesterday shows a fresh day: nothing done yet
 
             val freezes = s.optInt("freezes")
             v.setTextViewText(R.id.streak, "🔥 " + s.optInt("streak") + (if (freezes > 0) "  " + "❄".repeat(freezes) else ""))
-            v.setTextViewText(R.id.level, "Lv " + s.optInt("level") + " · " + s.optString("title"))
 
-            // This week's goals: "2 of 4 goals this week". Older pages send only the sentence, so that is the fallback.
-            val week = s.optJSONObject("week")
-            if (week != null && week.optInt("total") > 0) {
-                val met = week.optInt("met")
-                val total = week.optInt("total")
-                v.setTextViewText(R.id.goals, if (met >= total) "All $total goals done this week" else "$met of $total goals this week")
-                v.setProgressBar(R.id.goals_bar, total, met.coerceAtMost(total), false)
-            } else {
-                v.setTextViewText(R.id.goals, s.optString("mission", "This week"))
-                v.setProgressBar(R.id.goals_bar, 1, 0, false)
+            // Top row: one tile per daily quest. Bottom row: one slimmer tile per weekly goal. A page that sends no
+            // goals gets the quests over both rows instead.
+            val goals = s.optJSONArray("goals")
+            val ng = minOf(goals?.length() ?: 0, 8)
+            val n = minOf(tasks.length(), if (ng > 0) 6 else 8)
+            val top = if (ng > 0 || n <= 4) n else (n + 1) / 2
+            var done = 0
+            for (i in 0 until n) {
+                val t = tasks.optJSONObject(i) ?: continue
+                val kind = t.optString("kind")
+                val isDone = fresh && t.optBoolean("done")
+                if (isDone) done++
+                val tile = RemoteViews(ctx.packageName, R.layout.widget_task)
+                tile.setTextViewText(R.id.icon, t.optString("icon"))
+                tile.setTextViewText(R.id.label, if (t.has("text")) (if (fresh) t.optString("text") else t.optString("empty")) else t.optString("label"))
+                if (isDone) markDone(ctx, tile)
+                if (t.has("pct") && !isDone) {
+                    val bar = if (kind == "water") R.id.bar_water else R.id.bar_protein
+                    tile.setProgressBar(bar, 1000, if (fresh) (t.optDouble("pct", 0.0) * 1000).toInt() else 0, false)
+                    tile.setViewVisibility(bar, View.VISIBLE)
+                }
+                // A tap does the quest. One that's done just opens Today, except water: another cup always counts.
+                val hash = if (isDone && kind != "water") "#/" else "#/do/task/" + Uri.encode(t.optString("id"))
+                tile.setOnClickPendingIntent(R.id.tile, open(ctx, 10 + i, hash))
+                v.addView(if (i < top) R.id.row1 else R.id.row2, tile)
             }
-
-            val water = s.optJSONObject("water")
-            if (water != null) {
-                v.setTextViewText(R.id.water, "💧 " + (if (fresh) water.optString("text") else water.optString("empty")))
-                v.setProgressBar(R.id.water_bar, 1000, if (fresh) (water.optDouble("pct", 0.0) * 1000).toInt() else 0, false)
-                v.setTextViewText(R.id.btn_water, "💧 " + water.optString("cup", "+16 oz"))
+            // The week's numbers hold until the week turns (Monday), then every goal starts again from nothing.
+            val sameWeek = fresh || today <= s.optString("weekEnd")
+            for (i in 0 until ng) {
+                val g = goals?.optJSONObject(i) ?: continue
+                val met = sameWeek && g.optBoolean("met")
+                val tile = RemoteViews(ctx.packageName, R.layout.widget_goal)
+                tile.setTextViewText(R.id.icon, g.optString("icon"))
+                tile.setTextViewText(R.id.label, if (sameWeek) g.optString("text") else g.optString("empty"))
+                if (met) markDone(ctx, tile)
+                tile.setOnClickPendingIntent(R.id.tile, open(ctx, 20 + i, if (met) "#/" else "#/do/goal/" + Uri.encode(g.optString("id"))))
+                v.addView(R.id.row2, tile)
             }
+            v.setViewVisibility(R.id.hint, View.GONE)
+            v.setViewVisibility(R.id.row1, View.VISIBLE)
+            v.setViewVisibility(R.id.row2, if (ng > 0 || n > top) View.VISIBLE else View.GONE)
 
-            // A running fast takes the water line's place: the clock, and when it reaches its target.
+            // A running fast: its clock sits in the header (tap for Fuel) and the count shortens to make room.
             val fast = s.optJSONObject("fast")
-            if (fast != null && fast.has("start")) {
-                val start = fast.optLong("start")
-                val targetH = fast.optInt("targetH", 16)
-                val base = SystemClock.elapsedRealtime() - (System.currentTimeMillis() - start)
+            val fasting = fast != null && fast.has("start")
+            if (fast != null && fasting) {
+                val base = SystemClock.elapsedRealtime() - (System.currentTimeMillis() - fast.optLong("start"))
                 v.setChronometer(R.id.fast_clock, base, null, true)
-                val ends = SimpleDateFormat("EEE h:mm a", Locale.US).format(Date(start + targetH * 3_600_000L))
-                v.setTextViewText(R.id.fast_info, "$targetH h at $ends")
                 v.setViewVisibility(R.id.fast_row, View.VISIBLE)
-                v.setViewVisibility(R.id.water_row, View.GONE)
             } else {
                 v.setChronometer(R.id.fast_clock, SystemClock.elapsedRealtime(), null, false)
                 v.setViewVisibility(R.id.fast_row, View.GONE)
-                v.setViewVisibility(R.id.water_row, View.VISIBLE)
             }
+            v.setTextViewText(R.id.count, if (fasting) "$done/$n" else if (done >= n) "All $n done today" else "$done of $n today")
             return v
+        }
+
+        private fun markDone(ctx: Context, tile: RemoteViews) {
+            tile.setInt(R.id.tile, "setBackgroundResource", R.drawable.widget_task_done)
+            tile.setTextColor(R.id.label, ctx.getColor(R.color.widget_done_text))
+            tile.setViewVisibility(R.id.tick, View.VISIBLE)
         }
 
         private fun open(ctx: Context, code: Int, hash: String): PendingIntent {

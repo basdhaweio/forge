@@ -16,4 +16,7 @@
     <color name="widget_accent2">#C77700</color>
     <color name="widget_sky">#2563EB</color>
     <color name="widget_purple">#7C3AED</color>
+    <color name="widget_done_bg">#2EE8590C</color>
+    <color name="widget_done_line">#B3E8590C</color>
+    <color name="widget_done_text">#9A3B00</color>
 </resources>
