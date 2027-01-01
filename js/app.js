@@ -71,6 +71,7 @@ F.app = (() => {
     stk.title = C.streak.activeToday ? 'Active today' : 'Log anything today to keep the streak';
     F.native.push();
     F.remind.push();
+    F.health.refresh();
   }
 
   function theme() {

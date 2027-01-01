@@ -22,6 +22,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.health.connect.client.PermissionController
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 // Forge is the published site, loaded live so every push reaches the app without an APK update. All of the user's data
 // lives in this WebView's own storage; the page hands the widget a small summary through window.ForgeAndroid after
@@ -62,6 +66,42 @@ class MainActivity : ComponentActivity() {
     // Settings → Reminders, switched on: Android 13+ asks once; the page hears the answer (js/remind.js granted()).
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         tellNotify(ok)
+    }
+
+    // Settings → Sleep & workouts → Connect: Health Connect's own screen asks for sleep and exercise, read only.
+    // Whatever is answered, the page hears the result (js/health.js got()).
+    private var healthDays = 14
+    private val askHealth = registerForActivityResult(PermissionController.createRequestPermissionResultContract()) { _ ->
+        readHealth(healthDays, true)
+    }
+
+    private fun tellHealth(o: JSONObject, ask: Boolean) {
+        if (ask) o.put("ask", true)
+        val js = o.toString().replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+        runOnUiThread { webView.evaluateJavascript("window.F&&F.health&&F.health.got($js)", null) }
+    }
+
+    private fun readHealth(days: Int, ask: Boolean) {
+        lifecycleScope.launch {
+            val o = try {
+                Health.read(applicationContext, days)
+            } catch (e: Exception) {
+                JSONObject().put("sdk", Health.sdk(applicationContext)).put("granted", true).put("error", e.javaClass.simpleName)
+            }
+            tellHealth(o, ask)
+        }
+    }
+
+    private fun connectHealth(days: Int) {
+        healthDays = days
+        if (Health.sdk(applicationContext) != "ok") { tellHealth(JSONObject().put("sdk", Health.sdk(applicationContext)).put("granted", false), true); return }
+        lifecycleScope.launch {
+            try {
+                if (Health.granted(applicationContext)) readHealth(days, true) else askHealth.launch(Health.PERMISSIONS)
+            } catch (e: Exception) {
+                tellHealth(JSONObject().put("sdk", "none").put("granted", false), true)
+            }
+        }
     }
 
     private fun tellNotify(ok: Boolean) {
@@ -170,6 +210,8 @@ class MainActivity : ComponentActivity() {
     // A widget tap or shortcut carries the page URL as the intent data; anything off-site is ignored.
     // forge://do/ptpick (from the Canto app) is the page route #/do/ptpick.
     private fun targetUrl(intent: Intent?): String {
+        // Health Connect's "why does Forge want this?" link lands on the section that explains it
+        if (intent?.action == "androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" || intent?.action == "android.intent.action.VIEW_PERMISSION_USAGE") return "$LIVE_URL#/settings/health"
         val uri = intent?.data
         if (uri != null && uri.scheme == "forge") {
             val route = ((uri.host ?: "") + (uri.path ?: "")).filter { it.isLetterOrDigit() || it == '/' || it == '-' || it == '_' }
@@ -277,6 +319,22 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface
         fun checkUpdate() {
             runOnUiThread { UpdateCheck.manual(this@MainActivity) }
+        }
+
+        // Sleep and workouts from Health Connect (Health.kt). The answer goes back through window.F.health.got.
+        @JavascriptInterface
+        fun healthRead(days: Int) {
+            readHealth(days, false)
+        }
+
+        @JavascriptInterface
+        fun healthAsk(days: Int) {
+            runOnUiThread { connectHealth(days) }
+        }
+
+        @JavascriptInterface
+        fun healthRevoke() {
+            lifecycleScope.launch { try { Health.revoke(applicationContext) } catch (e: Exception) { } }
         }
 
         @JavascriptInterface

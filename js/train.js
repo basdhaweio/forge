@@ -5,7 +5,7 @@
   const FLAGTXT = { ok: 'fine', caution: 'caution', avoid: 'avoid' };
 
   // ---------- quick activity log ----------
-  F.quickLog = (actId, { date } = {}) => {
+  F.quickLog = (actId, { date, minutes: preMin, note: preNote, onSaved } = {}) => {
     const P = F.data.prog(), S = F.store.load();
     let act = P.activities.find((a) => a.id === actId) || null;
     const body = h('div');
@@ -19,11 +19,12 @@
       }
       const today = F.ui.today();
       const dateIn = h('input', { type: 'date', value: date || today, max: today });
-      const minIn = F.ui.numIn(act.id === 'walk' ? S.settings.walkMin || 30 : act.id === 'krav_class' || act.id === 'pt_visit' ? 60 : 30, { step: 1 });
+      const minIn = F.ui.numIn(preMin ? preMin : act.id === 'walk' ? S.settings.walkMin || 30 : act.id === 'krav_class' || act.id === 'pt_visit' ? 60 : 30, { step: 1 });
       const distIn = act.fields.includes('dist') ? F.ui.numIn(null, { placeholder: F.u.du() }) : null;
       const hrIn = act.fields.includes('hr') ? F.ui.numIn(null, { placeholder: 'bpm', step: 1 }) : null;
       const stepsIn = act.fields.includes('steps') ? F.ui.numIn(null, { placeholder: 'steps', step: 1 }) : null;
       const notes = h('textarea', { placeholder: 'Notes (optional)', style: { minHeight: '50px' } });
+      if (preNote) notes.value = preNote;
       body.append(
         h('button', { class: 'btn xs ghost mb', onClick: () => { act = null; draw(); } }, icon('back', 14), 'All activities'),
         h('h2', { text: act.icon + ' ' + act.label }),
@@ -49,6 +50,7 @@
         const x = F.game.sessionXP(rec);
         rec.xp = x.xp; rec.split = x.split;
         F.store.addSession(rec);
+        if (onSaved) onSaved(rec);
         sh.close();
         F.ui.xpFloat(rec.xp, F.data.stat(act.stat).icon);
         F.timer.sfx('pop');

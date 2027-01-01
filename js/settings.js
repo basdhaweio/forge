@@ -214,6 +214,9 @@
     // Reminders
     wrap.append(sec('reminders', 'Reminders', F.remind.settingsBox()));
 
+    // Sleep & workouts from Health Connect (the Android app)
+    wrap.append(sec('health', 'Sleep & workouts', F.health.settingsBox()));
+
     // Nutrition
     const n = s.nutrition;
     const tk = h('input', { type: 'checkbox', checked: n.trackKcal });

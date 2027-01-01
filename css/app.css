@@ -266,6 +266,11 @@ input.dayjump { width: auto; padding: 5px 9px; font-size: 0.83rem; border-radius
 .mission .t b { display: block; font-size: 1.12rem; font-weight: 700; }
 .mission.done .emo { background: var(--green-dim); }
 .quests { display: flex; flex-direction: column; }
+.hc-row { display: flex; align-items: center; gap: 12px; padding: 8px 0 2px; }
+.hc-row .emo { font-size: 1.25rem; width: 28px; text-align: center; flex: none; }
+.hc-row .t { flex: 1; min-width: 0; }
+.hc-row .t b { display: block; font-weight: 600; font-size: 0.95rem; }
+.hc-row .t small { color: var(--muted); font-size: 0.8rem; }
 .qrow { display: flex; align-items: center; gap: 12px; padding: 11px 2px; border-bottom: 1px solid var(--border); cursor: pointer; }
 .qrow:last-child { border-bottom: none; }
 .qrow .emo { font-size: 1.25rem; width: 28px; text-align: center; flex: none; }

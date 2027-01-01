@@ -429,6 +429,10 @@
     drawCheckin(false);
     wrap.append(ciCard);
 
+    // ----- sleep and workouts the ring recorded (Health Connect, Android app only) -----
+    const hc = F.health.card(date);
+    if (hc) wrap.append(hc);
+
     // ----- this week: the goals, each once a week to start; any single thing of that kind counts -----
     const ws = F.ui.weekStart(date), thisWeek = ws === F.ui.weekStart(today);
     const wk = C.weeks[ws] || F.game.weekQuotas(ws, C.days, S);
