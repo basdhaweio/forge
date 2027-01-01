@@ -2,8 +2,10 @@
 <resources>
     <string name="app_name">Forge</string>
     <string name="widget_label">Forge</string>
-    <string name="widget_description">Your streak and a tile for each of today\'s tasks: tap one to do it.</string>
+    <string name="widget_description">Your streak, a glass that fills with today\'s water, the week as a graph, and today\'s tasks and weekly goals one tap away.</string>
     <string name="tick">✓</string>
+    <string name="this_week">This week</string>
+    <string name="cd_water">Water today</string>
     <string name="btn_log">＋ Log</string>
     <string name="placeholder_streak">🔥 0</string>
     <string name="placeholder_level">Forge</string>

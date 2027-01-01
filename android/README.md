@@ -47,17 +47,22 @@ of Android cloud backups, so sync or a backup file is the way to keep a copy.
 
 ## The widget (`ForgeWidget`)
 
-Drawn from the last summary the page sent, so it needs no network. A header — the streak, "5 of 8 today", Log —
-over one tile per daily quest (the summary's `tasks`, so a sick day's exercise quests are already off) and, below, a
-slimmer tile per weekly goal showing "1/2" (`goals`; they start again from 0 once `weekEnd` has passed). A done tile
-is orange with a tick; water shows its count and a thin fill line. While a fast is running its live clock
-sits in the header and opens Fuel. A summary from yesterday shows as a fresh day; the system's 30-minute refresh takes
-care of midnight.
+Drawn from the last summary the page sent, so it needs no network. From the top:
 
-A tile opens the app on `#/do/task/<id>` and the page does the quest (js/native.js `task`): PT, holds and stretch are
-ticked, water gets the usual cup, check-in lands on Today. A goal tile opens `#/do/goal/<id>`, which does what
-tapping that goal on Today does (`F.goalAct`). A done tile just opens Today, except water. Nothing is written from the widget itself, and nothing from Health Connect is
-shown on it.
+- a header: the streak, "2 of 4 today", Log — and a running fast's live clock, which opens Fuel;
+- a glass that fills with today's water (tap: the usual cup), the week as a bar per day of XP with an arrow against
+  last week up to the same weekday (`bars`, `trend`), and the day's other quests as round icons (`tasks`; a sick
+  day's exercise quests are already off), orange with a tick once done;
+- a ring per weekly goal that closes as the goal is met (`goals[].pct`), gold when it is.
+
+The glass, bars and rings are bitmaps drawn in `ForgeWidget` (a widget can only show views and bitmaps), so they
+jump to a new level rather than animate. A summary from yesterday shows as a fresh day, and the bars and rings start
+again once `weekEnd` has passed; the system's 30-minute refresh takes care of midnight.
+
+A quest icon opens the app on `#/do/task/<id>` and the page does it (js/native.js `task`): PT and stretch are ticked,
+check-in lands on Today. A ring opens `#/do/goal/<id>`, which does what tapping that goal on Today does
+(`F.goalAct`). One that is done just opens Today. Nothing is written from the widget itself, and nothing from Health
+Connect is shown on it.
 
 ## Building locally
 

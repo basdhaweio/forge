@@ -12,6 +12,9 @@ F.native = (() => {
     const d = C.days[today] || {}, done = d.tasks || new Set(), tasks = F.game.dailyTasksOn(today, done);
     const week = (C.thisWeek ? C.thisWeek.list : []).filter((q) => q.target);
     const water = d.water || 0, waterT = F.game.waterTarget(), unit = F.u.vu();
+    const ws = F.ui.weekStart(today), weekDays = [0, 1, 2, 3, 4, 5, 6].map((i) => F.ui.addDays(ws, i));
+    const xpOn = (x) => (C.days[x] && C.days[x].xp) || 0, soFar = weekDays.filter((x) => x <= today);
+    const xpNow = soFar.reduce((a, x) => a + xpOn(x), 0), xpLast = soFar.reduce((a, x) => a + xpOn(F.ui.addDays(x, -7)), 0);
     return {
       v: 1, date: today, at: Date.now(),
       streak: C.streak.current, freezes: C.streak.freezes, activeToday: C.streak.activeToday,
@@ -33,9 +36,15 @@ F.native = (() => {
       // ...and one per weekly goal: "1/2", and "0/2" once the week has turned (after weekEnd). The treat budget
       // counts down rather than up, so it is never "met" here.
       weekEnd: F.ui.addDays(F.ui.weekStart(today), 6),
+      // The week as a bar per day (XP, Monday first), and how the week so far compares with last week up to the
+      // same weekday: +0.18 is 18% up. null when last week had nothing to compare with.
+      bars: weekDays.map((x) => (x <= today && C.days[x] ? Math.round(C.days[x].xp || 0) : 0)),
+      trend: xpLast > 0 ? Math.round((xpNow / xpLast - 1) * 100) / 100 : null,
       goals: week.slice(0, 8).map((q) => {
         const sugar = q.kind === 'sugar', budget = F.game.treatBudget();
+        const used = q.extra ? q.extra.used : 0;
         return { id: q.id, icon: q.icon, label: q.label, met: !sugar && !!q.met,
+          pct: Math.min(1, sugar ? (budget ? used / budget : 0) : q.done / q.target),   // how far round its ring goes
           text: sugar ? `${F.ui.num(q.extra ? q.extra.used : 0, 1)}/${F.ui.num(budget, 1)}` : `${F.ui.num(q.done)}/${q.target}`,
           empty: sugar ? `0/${F.ui.num(budget, 1)}` : `0/${q.target}` };
       }),

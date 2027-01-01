@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One daily quest beside the chart: its icon in a circle, orange with a tick once it's done. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/tile"
+    android:layout_width="30dp"
+    android:layout_height="0dp"
+    android:layout_weight="1">
+
+    <TextView
+        android:id="@+id/icon"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:layout_gravity="center"
+        android:gravity="center"
+        android:background="@drawable/widget_dot"
+        android:textColor="@color/widget_text"
+        android:textSize="12sp"
+        android:includeFontPadding="false"
+        android:text="" />
+
+    <TextView
+        android:id="@+id/tick"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:textColor="@color/widget_accent"
+        android:textSize="9sp"
+        android:textStyle="bold"
+        android:includeFontPadding="false"
+        android:text="@string/tick"
+        android:visibility="gone" />
+</FrameLayout>

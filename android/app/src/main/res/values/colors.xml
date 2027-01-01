@@ -11,12 +11,14 @@
     <color name="widget_text">#1B1D22</color>
     <color name="widget_muted">#5F6673</color>
     <color name="widget_btn">#EFEBE5</color>
-    <color name="widget_track">#E3DDD4</color>
+    <color name="widget_track">#DDD6CC</color>
     <color name="widget_accent">#E8590C</color>
     <color name="widget_accent2">#C77700</color>
     <color name="widget_sky">#2563EB</color>
     <color name="widget_purple">#7C3AED</color>
     <color name="widget_done_bg">#2EE8590C</color>
     <color name="widget_done_line">#B3E8590C</color>
-    <color name="widget_done_text">#9A3B00</color>
+    <color name="widget_green">#15803D</color>
+    <color name="widget_idle">#B9B2A6</color>
+    <color name="widget_glass">#991B1D22</color>
 </resources>
